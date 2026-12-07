@@ -90,13 +90,16 @@ function personaDeNodo(n) {
   // (Lineage a veces cuelga el NICK de un segundo NAME vacío, así que se busca en todos)
   const nombres = subs(n, "NAME");
   const nick = ([nm, ...nombres.filter(x => x !== nm)].map(x => sub(x, "NICK")?.valor || "").find(v => v.trim()) || "").trim();
-  if (nick) apodo = [nick, primer].filter(Boolean).join(" ");
+  // un apodo de una palabra lleva el primer apellido («Guasi Guerra»); uno de varias
+  // palabras va tal cual («Abuelo Justo», «Titi Mana»)
+  const conApellido = (a, ap) => a.trim().split(/\s+/).length > 1 ? a.trim() : [a.trim(), ap].filter(Boolean).join(" ");
+  if (nick && normalizar(nick) !== normalizar(nombre)) apodo = conApellido(nick, primer);
   else {
     const aka = nombres.find(x => x !== nm && x.valor.trim() && /^(aka|alias|nickname)$/i.test(sub(x, "TYPE")?.valor || ""));
     if (aka) {
       const [ap = "", aa = ""] = aka.valor.split("/");
       const pilaAka = ap.replace(/\s+/g, " ").trim() || (sub(aka, "GIVN")?.valor || "").trim();
-      if (pilaAka) apodo = [pilaAka, primerApellido(aa.trim()) || primer].filter(Boolean).join(" ");
+      if (pilaAka) apodo = aa.trim() ? [pilaAka, primerApellido(aa.trim())].join(" ") : conApellido(pilaAka, primer);
     }
   }
   return {
