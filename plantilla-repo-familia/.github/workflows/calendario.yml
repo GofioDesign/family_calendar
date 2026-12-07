@@ -1,0 +1,51 @@
+# Genera los calendarios (PDF, ICS, JSON) cada vez que cambia el árbol o la configuración,
+# y los deja en la release «calendario» del repositorio y como artefacto de la ejecución.
+name: Calendario familiar
+
+on:
+  push:
+    paths: ["**.ged", "**.gedcom", "**.json", ".github/workflows/calendario.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  calendario:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Descargar la herramienta
+        uses: actions/checkout@v4
+        with:
+          repository: gofio-design/family_calendar
+          path: .herramienta
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Instalar Playwright y Chromium
+        working-directory: .herramienta
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+
+      - name: Generar calendarios
+        run: node .herramienta/cli.mjs --config calendarios.json --out dist
+
+      - name: Guardar como artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: calendario
+          path: dist/
+
+      - name: Publicar en la release «calendario»
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view calendario >/dev/null 2>&1 || \
+            gh release create calendario --title "Calendario familiar" \
+              --notes "Se actualiza solo cada vez que cambia el árbol. Descarga el PDF para imprimir y el ICS para el móvil."
+          gh release upload calendario dist/* --clobber

@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calendario familiar · de tu árbol genealógico a un calendario</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📅</text></svg>">
+<meta name="description" content="Convierte un árbol genealógico (GEDCOM o JSON) en un calendario de cumpleaños y recuerdos: ICS para el móvil y PDF para imprimir. Todo en tu navegador.">
+<style>
+@font-face{font-family:Inter;font-weight:400;src:url(fonts/inter-latin-400-normal.woff2)}
+@font-face{font-family:Inter;font-weight:500;src:url(fonts/inter-latin-500-normal.woff2)}
+@font-face{font-family:Inter;font-weight:600;src:url(fonts/inter-latin-600-normal.woff2)}
+@font-face{font-family:Brico;font-weight:700;src:url(fonts/bricolage-grotesque-latin-700-normal.woff2)}
+:root{--acc:#B5432F;--ink:#1E2A3A;--mut:#5F6B78;--line:#D9DDE2;--bg:#F6F4F1;--card:#fff;--soft:#FBF3F1}
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg);line-height:1.45}
+header.top{max-width:1100px;margin:0 auto;padding:40px 24px 8px}
+h1{font-family:Brico,Inter,sans-serif;font-size:44px;line-height:1;margin:0 0 10px;color:var(--acc)}
+.lead{font-size:17px;color:var(--mut);max-width:740px;margin:0}
+main{max-width:1100px;margin:0 auto;padding:16px 24px 60px;display:grid;gap:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px 24px}
+.card h2{font-size:14px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin:0 0 14px;display:flex;gap:10px;align-items:center}
+.card h2 b{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--acc);color:#fff;font-size:13px;letter-spacing:0}
+.off{opacity:.45;pointer-events:none}
+.hidden{display:none!important}
+#drop{display:block;border:2px dashed var(--line);border-radius:12px;padding:26px;text-align:center;cursor:pointer;transition:.15s}
+#drop.over,#drop:hover{border-color:var(--acc);background:var(--soft)}
+#drop strong{color:var(--acc)}
+.files{margin:12px 0 0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:8px}
+.files li{background:#F0F1F3;border-radius:20px;padding:4px 6px 4px 12px;font-size:14px;display:flex;gap:6px;align-items:center}
+.files li button{border:0;background:none;cursor:pointer;color:var(--mut);font-size:16px;line-height:1}
+.note{font-size:14px;color:var(--mut);margin:10px 0 0}
+.err{color:#A12A1A}
+select,input[type=text],input[type=number]{font:inherit;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+#yo{min-width:320px;max-width:100%}
+.row{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center;margin-top:14px}
+.row:first-child{margin-top:0}
+label.chk{display:flex;gap:8px;align-items:center;font-size:15px;cursor:pointer}
+input[type=checkbox]{accent-color:var(--acc);width:17px;height:17px}
+.campo{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--mut);font-weight:500}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+.campo input[type=color]{height:41px;width:100%;border:1px solid var(--line);border-radius:8px;padding:3px;background:#fff}
+.rango{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.rango select{min-width:260px}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.pill{font:inherit;font-size:13px;border:1px solid var(--line);background:#fff;border-radius:20px;padding:5px 12px;cursor:pointer}
+.pill:hover{border-color:var(--acc);color:var(--acc)}
+#gente{columns:2 340px;column-gap:28px;margin-top:6px}
+.grupo{break-inside:avoid;margin:0 0 14px}
+.grupo h3{font-size:13px;color:var(--mut);margin:0 0 4px;font-weight:600}
+.per{display:flex;gap:8px;align-items:baseline;padding:3px 0;font-size:14px;cursor:pointer}
+.per .rel{color:var(--mut);font-size:12.5px}
+.per .sf{color:#9A6B12;font-size:12px}
+.per.muted span:first-of-type{color:#8D96A0}
+.tools{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 12px}
+.tools input{flex:1;min-width:200px}
+.btn{font:inherit;font-weight:600;border:0;border-radius:10px;padding:11px 18px;cursor:pointer;background:var(--acc);color:#fff}
+.btn.sec{background:#fff;color:var(--ink);border:1px solid var(--line);font-weight:500}
+.btn.link{background:none;color:var(--acc);padding:4px 0;font-weight:500}
+.btn.peq{padding:7px 12px;font-size:14px}
+#eventos{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:4px 26px}
+.mes{break-inside:avoid;margin-bottom:12px}
+.mes h3{font-size:13px;font-weight:600;color:var(--acc);margin:0 0 4px;text-transform:uppercase;letter-spacing:.05em}
+.ev{display:flex;gap:8px;align-items:center;font-size:14px;padding:3px 0;border-bottom:1px dashed #EDEFF2}
+.ev .d{width:22px;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.ev .i{width:20px;text-align:center}
+.ev .x{margin-left:auto;border:0;background:none;color:#9AA3AD;cursor:pointer;font-size:17px;line-height:1;padding:0 2px}
+.ev .x:hover{color:#A12A1A}
+.ev.fuera{opacity:.45;text-decoration:line-through}
+.ev.fuera .x{text-decoration:none}
+.ev .man{font-size:11px;color:var(--acc);border:1px solid var(--acc);border-radius:10px;padding:0 6px}
+.nuevo{display:flex;flex-wrap:wrap;gap:10px;align-items:end;background:var(--soft);border-radius:10px;padding:14px;margin-top:14px}
+.nuevo .campo:nth-child(2){flex:1;min-width:220px}
+.nuevo input[type=number]{width:80px}
+.resumen{font-size:15px;margin:0 0 14px}
+#vista{width:100%;height:620px;border:1px solid var(--line);border-radius:10px;background:#e9ebee;margin-top:16px}
+.ayuda{font-size:13.5px;color:var(--mut);margin:12px 0 0}
+footer.pie{max-width:1100px;margin:0 auto;padding:0 24px 40px;font-size:13px;color:var(--mut)}
+footer.pie a{color:var(--mut)}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Calendario familiar</h1>
+  <p class="lead">Convierte tu árbol genealógico (GEDCOM o JSON) en un calendario de cumpleaños y recuerdos: un archivo ICS para el móvil y un calendario para imprimir en A3, A4 o Carta. Todo se hace en tu navegador: tu árbol no se envía a ningún sitio.</p>
+</header>
+
+<main>
+  <section class="card" id="s1">
+    <h2><b>1</b>Tu árbol</h2>
+    <label id="drop">
+      <input type="file" id="archivo" accept=".ged,.gedcom,.json,application/json,text/plain" multiple hidden>
+      <strong>Elige uno o varios archivos .ged o .json</strong> o arrástralos aquí.<br>
+      <span class="note">Si subes varios árboles (la rama paterna y la materna, por ejemplo) se fusionan, y quien aparezca en los dos cuenta una sola vez. También puedes subir un calendario .json que hayas guardado antes con esta herramienta.</span>
+    </label>
+    <ul class="files" id="lista"></ul>
+    <p class="note" id="infoArbol"></p>
+    <button class="btn link hidden" id="bajarGed">Descargar el árbol fusionado (GEDCOM)</button>
+  </section>
+
+  <section class="card off" id="s2">
+    <h2><b>2</b>¿Quién eres?</h2>
+    <select id="yo"></select>
+    <p class="note">El parentesco se calcula desde esta persona. Si eliges «Nadie», entra todo el árbol.</p>
+  </section>
+
+  <section class="card off" id="s3">
+    <h2><b>3</b>Amplitud</h2>
+    <div class="rango">
+      <label class="campo">Desde<select id="desde"></select></label>
+      <label class="campo">Hasta<select id="hasta"></select></label>
+    </div>
+    <div class="presets" id="presets"></div>
+    <div class="row">
+      <label class="chk"><input type="checkbox" id="todoArbol"> Todo el árbol</label>
+      <label class="chk"><input type="checkbox" id="politica" checked> Familia política (parejas, suegros, cuñados…)</label>
+      <label class="chk"><input type="checkbox" id="recuerdos" checked> Recordatorios de quienes ya no están</label>
+    </div>
+    <p class="note">El grado se cuenta como en el código civil: padres e hijos, 1.º; hermanos, abuelos y nietos, 2.º; tíos, sobrinos y bisabuelos, 3.º; primos y tíos abuelos, 4.º… La familia política toma el grado del pariente con quien está emparentada.</p>
+  </section>
+
+  <section class="card off" id="s4">
+    <h2><b>4</b>Personas</h2>
+    <div class="tools">
+      <input type="text" id="buscar" placeholder="Buscar a alguien…">
+      <button class="btn sec peq" id="todos">Marcar todo</button>
+      <button class="btn sec peq" id="ninguno">Desmarcar todo</button>
+      <button class="btn sec peq" id="reset">Volver a la amplitud</button>
+    </div>
+    <div id="gente"></div>
+  </section>
+
+  <section class="card off" id="s5">
+    <h2><b>5</b>Eventos del calendario</h2>
+    <p class="resumen" id="resumen"></p>
+    <div id="eventos"></div>
+    <form class="nuevo" id="nuevo">
+      <label class="campo">Tipo<select id="nTipo">
+        <option value="o">📅 Otra fecha (aniversario, santo…)</option>
+        <option value="c">🎂 Cumpleaños</option>
+        <option value="m">🕯️ En memoria de</option>
+        <option value="n">🕯️ Nacimiento de</option>
+      </select></label>
+      <label class="campo">Nombre o texto<input type="text" id="nTexto" required placeholder="Aniversario de boda de Juan y Guaci"></label>
+      <label class="campo">Día<input type="number" id="nDia" min="1" max="31" required></label>
+      <label class="campo">Mes<select id="nMes"></select></label>
+      <button class="btn peq">Añadir</button>
+    </form>
+  </section>
+
+  <section class="card off" id="s6">
+    <h2><b>6</b>Diseño</h2>
+    <div class="grid2">
+      <label class="campo">Año<input type="number" id="anio" min="1900" max="2200"></label>
+      <label class="campo">Título<input type="text" id="titulo" placeholder="Familia González"></label>
+      <label class="campo">Dedicatoria (pie de página)<input type="text" id="dedicatoria" placeholder="Con cariño de…"></label>
+      <label class="campo">Color<input type="color" id="acento" value="#B5432F"></label>
+      <label class="campo">Papel<select id="papel"><option>A3</option><option>A4</option><option value="Carta">Carta (Letter)</option><option value="Tabloide">Tabloide (11×17")</option></select></label>
+      <label class="campo">Orientación<select id="orientacion"><option value="horizontal">Horizontal</option><option value="vertical">Vertical</option></select></label>
+    </div>
+    <div class="row">
+      <label class="chk"><input type="checkbox" id="luna" checked> Fases de la luna</label>
+      <label class="chk"><input type="checkbox" id="avisos" checked> Avisos en el móvil (la víspera y el mismo día a las 9:00)</label>
+    </div>
+  </section>
+
+  <section class="card off" id="s7">
+    <h2><b>7</b>Descargar</h2>
+    <div class="row">
+      <button class="btn" id="imprimir">PDF para imprimir</button>
+      <button class="btn" id="bajarIcs">ICS (móvil, Google Calendar)</button>
+      <button class="btn sec" id="bajarJson">JSON del calendario</button>
+      <button class="btn sec" id="bajarHtml">Página HTML</button>
+    </div>
+    <p class="ayuda"><b>PDF:</b> se abre el diálogo de impresión; elige <b>Guardar como PDF</b>, márgenes <b>ninguno</b> y activa <b>gráficos de fondo</b>. El tamaño y la orientación ya vienen puestos (mejor en Chrome o Edge).<br>
+    <b>ICS:</b> en Google Calendar, desde el ordenador, Configuración → Importar y exportar → Importar (mejor en un calendario nuevo solo para la familia). En el iPhone basta con abrir el archivo.<br>
+    <b>JSON:</b> guarda la lista de eventos y el diseño para volver a cargarlos aquí, compartirlos o retocarlos.</p>
+    <iframe id="vista" title="Vista previa del calendario"></iframe>
+  </section>
+</main>
+<footer class="pie">Las fechas aproximadas («hacia 1980», «est.») o sin día no entran solas en el calendario; puedes añadirlas a mano en el paso 5. Código abierto: <a href="https://github.com/gofio-design/family_calendar">github.com/gofio-design/family_calendar</a></footer>
+
+<script type="module">
+import * as C from "./calfam.js";
+
+const $ = s => document.querySelector(s);
+const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+const GRADOS = ["tú y tu pareja", "padres e hijos", "hermanos, abuelos, nietos", "tíos, sobrinos, bisabuelos", "primos, tíos abuelos",
+  "hijos de primos, tíos segundos", "primos segundos", "7.º grado", "8.º grado"];
+const PRESETS = [["Familia cercana", 0, 2], ["Con tíos y sobrinos", 0, 3], ["Con primos", 0, 4], ["Más amplia", 0, 6], ["Solo primos y tíos abuelos", 4, 4]];
+const ICONO = { c: "🎂", m: "🕯️", n: "🕯️", o: "📅" };
+const PREFIJO = { c: "", m: "En memoria de ", n: "Nacimiento de ", o: "" };
+const clave = e => `${e.t}|${e.m}|${e.d}|${e.n}`;
+
+const st = { fuentes: [], arbol: null, yo: "", rels: null, base: new Set(), extra: new Set(), quitar: new Set(),
+  quitados: new Set(), manuales: [] };
+
+// preferencias ligeras (no se guarda ningún dato del árbol)
+const pref = (() => { try { return JSON.parse(localStorage.getItem("calfam") || "{}"); } catch { return {}; } })();
+const guardarPref = () => { try { localStorage.setItem("calfam", JSON.stringify({ dedicatoria: $("#dedicatoria").value, acento: $("#acento").value,
+  papel: $("#papel").value, orientacion: $("#orientacion").value, desde: $("#desde").value, hasta: $("#hasta").value,
+  yo: st.arbol?.personas.get(st.yo)?.completo ?? pref.yo })); } catch {} };
+
+// ── controles iniciales
+$("#desde").innerHTML = $("#hasta").innerHTML = GRADOS.map((g, i) => `<option value="${i}">Grado ${i} · ${g}</option>`).join("");
+$("#desde").value = pref.desde ?? 0; $("#hasta").value = pref.hasta ?? 4;
+$("#presets").innerHTML = PRESETS.map(([t, a, b]) => `<button type="button" class="pill" data-a="${a}" data-b="${b}">${t}</button>`).join("");
+$("#nMes").innerHTML = MESES.map((m, i) => `<option value="${i + 1}">${m}</option>`).join("");
+const hoy = new Date();
+$("#anio").value = hoy.getFullYear() + (hoy.getMonth() >= 8 ? 1 : 0);
+for (const k of ["dedicatoria", "acento", "papel", "orientacion"]) if (pref[k]) $("#" + k).value = pref[k];
+const activar = (...ids) => ids.forEach(s => $(s).classList.remove("off"));
+
+// ── 1. archivos
+const drop = $("#drop");
+drop.addEventListener("dragover", e => { e.preventDefault(); drop.classList.add("over"); });
+drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+drop.addEventListener("drop", e => { e.preventDefault(); drop.classList.remove("over"); cargar(e.dataTransfer.files); });
+$("#archivo").addEventListener("change", e => { cargar(e.target.files); e.target.value = ""; });
+
+async function cargar(lista) {
+  const files = [...lista];
+  $("#infoArbol").classList.remove("err");
+  for (const f of files) {
+    try {
+      const r = C.leerArchivo(await f.text());
+      if (r.tipo === "calendario") cargarCalendario(r.datos);
+      else st.fuentes.push({ nombre: f.name, gedcom: r.gedcom });
+    } catch (err) {
+      $("#infoArbol").textContent = `${f.name}: ${err.message}`; $("#infoArbol").classList.add("err"); return;
+    }
+  }
+  rehacerArbol();
+}
+
+function cargarCalendario(d) {
+  st.manuales.push(...(d.eventos || []).map(e => ({ ...e, manual: true })));
+  for (const k of ["anio", "titulo", "dedicatoria", "acento", "papel", "orientacion"]) if (d[k] != null) $("#" + k).value = d[k];
+  if (d.luna != null) $("#luna").checked = d.luna;
+  $("#titulo").dataset.fijo = "1";
+}
+
+function rehacerArbol() {
+  $("#lista").innerHTML = st.fuentes.map((f, i) => `<li>${f.nombre}<button title="Quitar" data-i="${i}">×</button></li>`).join("")
+    + (st.manuales.length ? `<li>${st.manuales.length} eventos añadidos o importados<button title="Quitar" data-i="m">×</button></li>` : "");
+  $("#lista").querySelectorAll("button").forEach(b => b.onclick = () => {
+    if (b.dataset.i === "m") st.manuales = []; else st.fuentes.splice(+b.dataset.i, 1);
+    rehacerArbol();
+  });
+  st.arbol = st.fuentes.length ? C.cargarArbol(st.fuentes.map(f => f.gedcom)) : null;
+  const hay = !!st.arbol;
+  ["#s2", "#s3", "#s4"].forEach(s => $(s).classList.toggle("off", !hay));
+  $("#bajarGed").classList.toggle("hidden", st.fuentes.length < 2);
+  if (hay) {
+    const np = [...st.arbol.personas.values()].filter(p => !p.mascota);
+    $("#infoArbol").textContent = `${np.length} personas` + (st.fuentes.length > 1 ? ` · ${st.arbol.duplicados.length} estaban en más de un árbol y se han unido` : "");
+    const ops = np.sort((a, b) => a.completo.localeCompare(b.completo, "es"));
+    const antes = st.arbol.personas.get(st.yo)?.completo || pref.yo;
+    $("#yo").innerHTML = `<option value="">— Nadie (todo el árbol) —</option>` + ops.map(p => `<option value="${p.id}">${p.completo}</option>`).join("");
+    $("#yo").value = ops.find(p => p.completo === antes)?.id || "";
+  } else $("#infoArbol").textContent = "";
+  if (hay || st.manuales.length) activar("#s5", "#s6", "#s7");
+  elegirYo();
+}
+$("#bajarGed").onclick = () => descargar(st.arbol.gedcom, "arbol-fusionado.ged", "text/plain");
+
+// ── 2 y 3. quién eres y amplitud
+$("#yo").onchange = elegirYo;
+function elegirYo() {
+  st.yo = st.arbol ? $("#yo").value : "";
+  st.rels = st.yo ? C.parentescos(st.arbol, st.yo) : null;
+  st.extra.clear(); st.quitar.clear();
+  const p = st.arbol?.personas.get(st.yo);
+  if (!$("#titulo").dataset.fijo) $("#titulo").value = p ? `Familia ${p.apellidos.split(" ")[0] || p.nombre}` : $("#titulo").value || "Familia";
+  ["#desde", "#hasta"].forEach(s => $(s).disabled = !st.yo || $("#todoArbol").checked);
+  recalcular();
+}
+$("#titulo").addEventListener("input", () => { $("#titulo").dataset.fijo = "1"; });
+$("#desde").onchange = () => { if (+$("#desde").value > +$("#hasta").value) $("#hasta").value = $("#desde").value; cambioAmplitud(); };
+$("#hasta").onchange = () => { if (+$("#hasta").value < +$("#desde").value) $("#desde").value = $("#hasta").value; cambioAmplitud(); };
+$("#presets").querySelectorAll("button").forEach(b => b.onclick = () => {
+  $("#desde").value = b.dataset.a; $("#hasta").value = b.dataset.b; $("#todoArbol").checked = false; elegirYo();
+});
+$("#todoArbol").onchange = elegirYo;
+["#politica", "#recuerdos"].forEach(s => $(s).onchange = cambioAmplitud);
+function cambioAmplitud() { st.extra.clear(); st.quitar.clear(); recalcular(); }
+
+// ── 4. personas
+const elegidas = () => new Set([...st.base, ...st.extra].filter(id => !st.quitar.has(id)));
+
+function recalcular() {
+  st.base = !st.arbol ? new Set() : C.seleccionar(st.arbol, st.yo || null, $("#todoArbol").checked || !st.yo ? { grado: "todo" }
+    : { desde: +$("#desde").value, hasta: +$("#hasta").value, politica: $("#politica").checked });
+  pintarGente(); actualizar();
+}
+
+function pintarGente() {
+  if (!st.arbol) { $("#gente").innerHTML = ""; return; }
+  const q = C.normalizar($("#buscar").value || "");
+  const sel = elegidas(), grupos = new Map();
+  for (const [id, p] of st.arbol.personas) {
+    if (p.mascota || (q && !C.normalizar(p.completo).includes(q))) continue;
+    const r = st.rels?.get(id) || { tipo: "otro", grado: null, rel: "" };
+    const k = !st.yo ? "0|Personas del árbol" : r.tipo === "yo" || (r.tipo === "politica" && r.grado === 0) ? "0|Tú y tu pareja"
+      : r.tipo === "otro" ? "99|Otros del árbol" : r.tipo === "politica" ? `${r.grado}.5|Familia política · grado ${r.grado}` : `${r.grado}|Grado ${r.grado}`;
+    if (!grupos.has(k)) grupos.set(k, []);
+    grupos.get(k).push({ id, p, r });
+  }
+  $("#gente").innerHTML = [...grupos.keys()].sort((a, b) => parseFloat(a) - parseFloat(b)).map(k => `<div class="grupo"><h3>${k.split("|")[1]}</h3>` +
+    grupos.get(k).sort((a, b) => a.p.completo.localeCompare(b.p.completo, "es")).map(({ id, p, r }) => {
+      const falta = p.fallecida ? (p.fall?.exacta || p.nac?.exacta ? "" : "sin fechas exactas")
+        : p.nac?.exacta ? "" : p.nac ? `fecha incompleta (${p.nac.texto})` : "sin fecha";
+      return `<label class="per ${falta || (p.fallecida && !$("#recuerdos").checked) ? "muted" : ""}"><input type="checkbox" data-id="${id}" ${sel.has(id) ? "checked" : ""}>
+        <span>${p.etiqueta}${p.fallecida ? " †" : ""}</span><span class="rel">${r.tipo === "yo" ? "tú" : r.tipo === "otro" ? "" : r.rel}</span>
+        ${falta ? `<span class="sf">${falta}</span>` : ""}</label>`;
+    }).join("") + "</div>").join("") || `<p class="note">Nadie coincide con la búsqueda.</p>`;
+  $("#gente").querySelectorAll("input[data-id]").forEach(c => c.onchange = () => {
+    const id = c.dataset.id;
+    if (c.checked) { st.quitar.delete(id); if (!st.base.has(id)) st.extra.add(id); }
+    else { st.extra.delete(id); if (st.base.has(id)) st.quitar.add(id); }
+    actualizar();
+  });
+}
+$("#buscar").oninput = pintarGente;
+$("#todos").onclick = () => { st.arbol.personas.forEach((p, id) => { if (!p.mascota) st.extra.add(id); }); st.quitar.clear(); pintarGente(); actualizar(); };
+$("#ninguno").onclick = () => { st.extra.clear(); st.base.forEach(id => st.quitar.add(id)); pintarGente(); actualizar(); };
+$("#reset").onclick = () => { st.extra.clear(); st.quitar.clear(); pintarGente(); actualizar(); };
+
+// ── 5. eventos
+function todosLosEventos() {
+  const auto = st.arbol ? C.eventos(st.arbol, elegidas(), { recordatorios: $("#recuerdos").checked }) : { ev: [], sinFecha: [] };
+  const vistos = new Set(auto.ev.map(clave));
+  const lista = [...auto.ev, ...st.manuales.filter(e => !vistos.has(clave(e)))];
+  lista.sort((a, b) => a.m - b.m || a.d - b.d || a.n.localeCompare(b.n, "es"));
+  return { lista, sinFecha: auto.sinFecha };
+}
+const eventosFinales = () => todosLosEventos().lista.filter(e => !st.quitados.has(clave(e)));
+
+function pintarEventos() {
+  const { lista, sinFecha } = todosLosEventos();
+  const fin = lista.filter(e => !st.quitados.has(clave(e)));
+  const c = fin.filter(e => e.t === "c").length, r = fin.filter(e => e.t === "m" || e.t === "n").length, o = fin.filter(e => e.t === "o").length;
+  $("#resumen").innerHTML = `<b>${c}</b> cumpleaños, <b>${r}</b> recordatorios` + (o ? ` y <b>${o}</b> otras fechas` : "") + "."
+    + (st.quitados.size ? ` Has quitado ${lista.length - fin.length}.` : "")
+    + (sinFecha.length ? ` ${sinFecha.length} personas marcadas no salen porque no tienen fecha exacta (puedes añadirlas abajo).` : "");
+  const porMes = MESES.map((m, i) => ({ m, ev: lista.filter(e => e.m === i + 1) })).filter(x => x.ev.length);
+  $("#eventos").innerHTML = porMes.map(({ m, ev }) => `<div class="mes"><h3>${m}</h3>` + ev.map(e => {
+    const fuera = st.quitados.has(clave(e));
+    return `<div class="ev ${fuera ? "fuera" : ""}"><span class="d">${e.d}</span><span class="i">${ICONO[e.t]}</span>
+      <span>${PREFIJO[e.t]}${escapar(e.n)}</span>${e.manual ? '<span class="man">añadido</span>' : ""}
+      <button class="x" data-k="${escapar(clave(e))}" title="${fuera ? "Volver a poner" : "Quitar"}">${fuera ? "↺" : "×"}</button></div>`;
+  }).join("") + "</div>").join("") || `<p class="note">Todavía no hay eventos.</p>`;
+  $("#eventos").querySelectorAll("button.x").forEach(b => b.onclick = () => {
+    const k = b.dataset.k, man = st.manuales.findIndex(e => clave(e) === k);
+    if (man >= 0 && !st.quitados.has(k)) st.manuales.splice(man, 1);
+    else if (st.quitados.has(k)) st.quitados.delete(k); else st.quitados.add(k);
+    actualizar();
+  });
+}
+const escapar = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+$("#nuevo").onsubmit = e => {
+  e.preventDefault();
+  const ev = { t: $("#nTipo").value, n: $("#nTexto").value.trim(), d: +$("#nDia").value, m: +$("#nMes").value, manual: true };
+  const max = new Date(2024, ev.m, 0).getDate();
+  if (!ev.n || ev.d < 1 || ev.d > max) { $("#nDia").setCustomValidity(`Ese mes tiene ${max} días`); $("#nDia").reportValidity(); return; }
+  st.manuales.push(ev); st.quitados.delete(clave(ev));
+  $("#nTexto").value = ""; $("#nDia").value = "";
+  if (!$("#s6").classList.contains("off")) actualizar(); else { activar("#s5", "#s6", "#s7"); actualizar(); }
+};
+$("#nDia").oninput = () => $("#nDia").setCustomValidity("");
+
+// ── 6 y 7. diseño y descargas
+["#anio", "#titulo", "#dedicatoria", "#acento", "#papel", "#orientacion", "#luna", "#avisos"].forEach(s => $(s).addEventListener("input", actualizar));
+
+let t;
+function actualizar() {
+  pintarEventos();
+  clearTimeout(t);
+  t = setTimeout(() => {
+    $("#vista").srcdoc = html();
+    document.documentElement.style.setProperty("--acc", $("#acento").value);
+    guardarPref();
+  }, 200);
+}
+
+const opciones = () => ({ anio: +$("#anio").value || hoy.getFullYear(), titulo: $("#titulo").value.trim() || "Familia",
+  dedicatoria: $("#dedicatoria").value.trim(), acento: $("#acento").value, luna: $("#luna").checked,
+  papel: $("#papel").value, orientacion: $("#orientacion").value,
+  zona: Intl.DateTimeFormat().resolvedOptions().timeZone || "Atlantic/Canary" });
+const html = () => C.generarHTML(eventosFinales(), { ...opciones(), fuentes: new URL("fonts/", location.href).href });
+const nombreArchivo = ext => `${C.normalizar(opciones().titulo).replace(/[^a-z0-9]+/g, "-")}-${opciones().anio}.${ext}`;
+
+function descargar(contenido, nombre, tipo) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([contenido], { type: tipo }));
+  a.download = nombre; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+}
+
+$("#bajarIcs").onclick = () => {
+  const o = opciones();
+  descargar(C.generarICS(eventosFinales(), { nombre: o.titulo, anio: o.anio, zona: o.zona, avisos: $("#avisos").checked }), nombreArchivo("ics"), "text/calendar");
+};
+$("#bajarJson").onclick = () => {
+  const { zona, ...o } = opciones();
+  descargar(C.exportarJSON(eventosFinales(), o), nombreArchivo("json"), "application/json");
+};
+$("#bajarHtml").onclick = () => descargar(html(), nombreArchivo("html"), "text/html");
+$("#imprimir").onclick = async () => {
+  const f = $("#vista"), doc = html();
+  if (f.srcdoc !== doc) { f.srcdoc = doc; await new Promise(r => (f.onload = r)); }
+  await f.contentDocument.fonts.ready;
+  f.contentDocument.title = nombreArchivo("pdf").replace(/\.pdf$/, "");
+  f.contentWindow.focus(); f.contentWindow.print();
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "name": "family-calendar",
+  "version": "1.0.0",
+  "description": "De árbol genealógico (GEDCOM o JSON) a calendario familiar: ICS, PDF y JSON.",
+  "type": "module",
+  "main": "calfam.js",
+  "bin": { "calendario-familiar": "cli.mjs" },
+  "scripts": { "build": "node cli.mjs --config calendarios.json --out dist" },
+  "optionalDependencies": { "playwright": "^1.49.0" }
+}

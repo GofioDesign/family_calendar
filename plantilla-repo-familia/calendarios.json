@@ -1,0 +1,33 @@
+{
+  "anio": 2027,
+  "comun": {
+    "dedicatoria": "Con cariño de …",
+    "papel": ["A3", "A4"],
+    "orientacion": "horizontal",
+    "acento": "#B5432F",
+    "luna": true
+  },
+  "calendarios": [
+    {
+      "id": "familia-completa",
+      "titulo": "Familia …",
+      "fuentes": ["familia.ged"],
+      "todo": true
+    },
+    {
+      "id": "hasta-primos",
+      "titulo": "Familia …",
+      "fuentes": ["familia.ged"],
+      "yo": "Nombre Apellido Apellido",
+      "desde": 0,
+      "hasta": 4,
+      "politica": true,
+      "excluir": [],
+      "incluir": [],
+      "eventos": [
+        { "t": "o", "m": 6, "d": 20, "n": "Aniversario de boda de …" }
+      ],
+      "quitarEventos": []
+    }
+  ]
+}

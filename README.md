@@ -1,0 +1,85 @@
+# Calendario familiar
+
+Convierte un árbol genealógico en un **calendario de cumpleaños y recuerdos**:
+
+- **ICS** para el móvil, Google Calendar, Apple o Outlook, con avisos.
+- **PDF** para imprimir y poner en la nevera, en A3, A4, Carta o Tabloide, horizontal o vertical. Cada mes ocupa una página, con los eventos escritos dentro de cada día y las fases de la luna.
+- **JSON** con la lista de eventos, para guardarla, compartirla o volver a cargarla.
+
+**Úsalo en el navegador:** abre `index.html` (o la web de GitHub Pages de este repositorio). Todo se procesa en tu ordenador y el árbol no se envía a ningún sitio.
+
+## Cómo funciona
+
+1. **Sube tu árbol** en **GEDCOM** (`.ged`) o en **JSON**: la exportación de Lineage o cualquier JSON con `persons`, `parentChildRelations` y `partnerships`.
+   - Si subes varios árboles, se fusionan. Quien aparece en más de uno (mismo nombre de pila y primer apellido, sin fechas que se contradigan) cuenta una sola vez.
+   - Puedes descargar el árbol fusionado en GEDCOM.
+2. **Elige quién eres**. El parentesco de cada persona se calcula desde ti.
+3. **Elige la amplitud**: un rango de grados, por ejemplo del 0 al 4. Se cuentan como en el código civil:
+   - **0:** tú y tu pareja
+   - **1:** padres e hijos
+   - **2:** hermanos, abuelos y nietos
+   - **3:** tíos, sobrinos y bisabuelos
+   - **4:** primos y tíos abuelos
+   - **5:** hijos de primos y tíos segundos
+   - **6:** primos segundos
+   - …y así hasta el 8.
+
+   Si activas **familia política**, entran también las parejas de tus parientes y la familia de tu pareja (suegros, cuñados…), con el mismo grado. También puedes marcar **todo el árbol**.
+4. **Revisa a las personas**: puedes marcar o desmarcar a cualquiera.
+5. **Revisa los eventos**: puedes quitar los que no quieras y añadir otros a mano (aniversarios, santos, una fecha aproximada que sí quieras poner…).
+6. **Diseño**: año, título, dedicatoria, color, papel, orientación y fases de la luna.
+7. **Descarga** el PDF (desde el diálogo de impresión, «Guardar como PDF»), el ICS o el JSON.
+
+### Qué fechas entran
+
+| Persona | Evento |
+|---|---|
+| Viva, con fecha de nacimiento completa | 🎂 Cumpleaños |
+| Fallecida, con fecha de defunción completa | 🕯️ En memoria de… |
+| Fallecida, con fecha de nacimiento completa | 🕯️ Nacimiento de… |
+
+Las fechas **aproximadas** (`ABT`, `EST`, «hacia 1980»…) o **sin día** no entran solas, pero se pueden añadir a mano. Las mascotas (`SEX X`) no entran.
+
+Los nombres aparecen como nombre de pila y primer apellido; las partículas van unidas («Oafa El Mahil», «María de la Cruz»).
+
+En el ICS, los cumpleaños avisan la víspera y el mismo día a las 9:00, y los recordatorios, el mismo día a las 9:00. Los eventos se repiten cada año.
+
+## En la línea de órdenes o en GitHub Actions
+
+```sh
+npm install                      # instala Playwright (solo hace falta para el PDF)
+npx playwright install chromium  # o usa CHROME_PATH=/ruta/a/chrome
+node cli.mjs --config calendarios.json --out dist
+```
+
+Por cada calendario del archivo de configuración genera `id.pdf` (o un PDF por papel), `id.ics` y `id.json`; si hay varias fuentes, también `id.ged` con la fusión.
+
+### Repositorio de una familia
+
+La carpeta [`plantilla-repo-familia/`](plantilla-repo-familia/) es la base para que cada familia tenga su propio repositorio (privado), con su árbol, que regenere los calendarios automáticamente:
+
+1. Copia `calendarios.json` y `.github/workflows/calendario.yml` en el repositorio de la familia, junto a su `.ged` o `.json`.
+2. Ajusta `calendarios.json` con los campos que necesites:
+   - `fuentes`: los archivos del árbol.
+   - `yo`: quién eres. Puede ser el nombre completo o el nombre de pila con el primer apellido.
+   - `desde` y `hasta`: el rango de grados. Con `todo: true` entra el árbol entero.
+   - `politica`: si entra la familia política.
+   - `incluir` y `excluir`: personas que añadir o quitar a mano.
+   - `eventos`: eventos añadidos a mano. También puedes usar `eventosArchivo`, que apunta a un JSON exportado desde la web.
+   - `quitarEventos`: eventos que no quieres, con el formato `"t|mes|día|Nombre"`.
+3. Cada vez que subas un árbol nuevo, la acción genera los calendarios y los publica en la release **«calendario»** del repositorio. Desde ahí se descargan el PDF y el ICS.
+
+Tipos de evento en JSON: `c` (cumpleaños), `m` (en memoria de), `n` (nacimiento de), `o` (otra fecha).
+
+## Archivos
+
+- `index.html`: la herramienta web.
+- `calfam.js`: el motor, que funciona igual en el navegador y en Node, sin dependencias. Hace lo siguiente:
+  - lee y fusiona GEDCOM;
+  - convierte el JSON de Lineage;
+  - calcula parentescos;
+  - saca los eventos;
+  - genera el ICS y el calendario imprimible;
+  - calcula las fases de la luna (Meeus, cap. 49).
+- `cli.mjs`: la versión de línea de órdenes, la que usan las acciones.
+- `fonts/`: Inter y Bricolage Grotesque, con licencia SIL Open Font License.
