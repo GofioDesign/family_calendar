@@ -480,7 +480,9 @@ export function generarICS(ev, { nombre = "Familia", anio = new Date().getFullYe
     if (e.t === "c") { s = `🎂 Cumple de ${e.n}`; al = [["-PT15H", `Mañana es el cumple de ${e.n}`], ["PT9H", `Hoy es el cumple de ${e.n}`]]; }
     else if (e.t === "o") { s = `📅 ${e.n}`; al = [["-PT15H", `Mañana: ${e.n}`], ["PT9H", `Hoy: ${e.n}`]]; }
     else { s = textoRecuerdo(e, simbolos, true); al = [["PT9H", s]]; }
+    const desc = e.y ? (e.t === "c" ? `Nació en ${e.y}` : e.t === "m" ? `Falleció en ${e.y}` : e.t === "n" ? `Nació en ${e.y}` : "") : "";
     L.push("BEGIN:VEVENT", `UID:${e.t}-${slug(e.n)}-${dos(e.m)}${dos(e.d)}@calendario-familiar`, `DTSTAMP:${stamp}`,
+      ...(desc ? [`DESCRIPTION:${escICS(desc)}`] : []),
       `DTSTART;VALUE=DATE:${anio}${dos(e.m)}${dos(dia)}`, "RRULE:FREQ=YEARLY", `SUMMARY:${escICS(s)}`, "TRANSP:TRANSPARENT");
     if (avisos) for (const [t, x] of al) L.push("BEGIN:VALARM", "ACTION:DISPLAY", `TRIGGER:${t}`, `DESCRIPTION:${escICS(x)}`, "END:VALARM");
     L.push("END:VEVENT");
@@ -592,8 +594,10 @@ const escHTML = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&l
 export function generarHTML(ev, {
   anio = new Date().getFullYear() + 1, titulo = "Familia", dedicatoria = "", acento = null,
   luna = true, zona = "Atlantic/Canary", fuentes = "fonts/", papel = "A3", orientacion = "horizontal",
-  paleta = "clasica", colores = {}, simbolos = null, captura = false,
+  paleta = "clasica", colores = {}, simbolos = null, captura = false, edad = false, aniosRecuerdo = false,
 } = {}) {
+  // edad que cumple / años desde el recuerdo, en el año del calendario
+  const anos = e => (e.y && anio - e.y > 0 && ((e.t === "c" && edad) || ((e.t === "m" || e.t === "n") && aniosRecuerdo))) ? ` <span class="ed">${anio - e.y}</span>` : "";
   // colores: paleta elegida + los cambios sueltos; «acento» (versiones anteriores) tiñe mes, domingos, cumples y otras fechas
   const P = { ...PALETAS.clasica, ...(PALETAS[paleta] || {}), ...(acento ? { acento, cumple: acento, otro: acento } : {}), ...colores };
   const INK = P.texto, GREY = P.recuerdo, MUTED = P.secundario, LUNA = P.luna;
@@ -635,6 +639,8 @@ h1{margin:0;display:inline;font-family:Brico;font-weight:700;font-size:84px;line
 .nm{width:30px;height:30px;margin:-2px 0 0 -4px;border-radius:50%;border:2px solid ${GREY};font-size:18px;font-weight:600;line-height:26px;text-align:center}
 .chip{padding:3px 8px;border-radius:5px;background:${P.cumple};color:${textoSobre(P.cumple)};font-size:14px;line-height:18px;font-weight:600}
 .otro{padding:2px 7px;border-radius:5px;border:1.5px solid ${P.otro};color:${P.otro};font-size:14px;line-height:18px;font-weight:600}
+.ed{font-weight:500;opacity:.85;white-space:nowrap}
+.ed::before{content:"·";margin:0 4px 0 1px}
 .sim{font-size:17px;line-height:14px;font-weight:700;margin-right:1px}
 .mem{padding:2px 7px;border-radius:5px;border:1.5px solid ${GREY};color:${GREY};font-size:14px;line-height:18px;font-weight:600}
 footer{display:flex;justify-content:space-between;align-items:center;gap:20px;font-size:13px;color:${MUTED}}
@@ -668,10 +674,10 @@ ${captura ? "" : "@media screen{body{background:#e9ebee}.page{margin:0 auto 24px
       const num = cumple ? `<div class="nb">${d}</div>` : mem ? `<div class="nm">${d}</div>`
         : `<div class="n" style="color:${wd === 6 ? P.acento : INK}">${d}</div>`;
       const f = lunas.get(`${mi}-${d}`);
-      const items = de.map(e => e.t === "c" ? `<div class="chip">${escHTML(e.n)}</div>`
+      const items = de.map(e => e.t === "c" ? `<div class="chip">${escHTML(e.n)}${anos(e)}</div>`
         : e.t === "o" ? `<div class="otro">${escHTML(e.n)}</div>`
         : `<div class="mem">${(() => { const sim = simbolos && (e.t === "m" ? simbolos.m : simbolos.n);
-            return sim ? `<span class="sim">${escHTML(sim)}</span> ${escHTML(e.n)}` : escHTML(textoRecuerdo(e, null)); })()}</div>`).join("");
+            return (sim ? `<span class="sim">${escHTML(sim)}</span> ${escHTML(e.n)}` : escHTML(textoRecuerdo(e, null))) + anos(e); })()}</div>`).join("");
       celdas.push(`<div class="c" style="background:${wd >= 5 ? P.finde : P.fondo}"><div class="top">${num}${f ? svg(f) : ""}</div>${items}</div>`);
     }
     return `<section class="page">

@@ -88,7 +88,7 @@ for (const cal of cfg.calendarios) {
   if (o.simbolos === true) o.simbolos = { m: "†", n: "*" };
   const nombre = path.join(outDir, id);
   fs.writeFileSync(`${nombre}.ics`, C.generarICS(ev, { nombre: o.titulo, anio: o.anio, zona: o.zona, avisos: o.avisos !== false, simbolos: o.simbolos || null }));
-  fs.writeFileSync(`${nombre}.json`, C.exportarJSON(ev, { anio: o.anio, titulo: o.titulo, dedicatoria: o.dedicatoria, acento: o.acento, paleta: o.paleta, colores: o.colores, simbolos: o.simbolos, luna: o.luna, papel: o.papel, orientacion: o.orientacion }));
+  fs.writeFileSync(`${nombre}.json`, C.exportarJSON(ev, { anio: o.anio, titulo: o.titulo, dedicatoria: o.dedicatoria, acento: o.acento, paleta: o.paleta, colores: o.colores, simbolos: o.simbolos, edad: o.edad, aniosRecuerdo: o.aniosRecuerdo, luna: o.luna, papel: o.papel, orientacion: o.orientacion }));
   if (fuentes.length > 1) fs.writeFileSync(`${nombre}.ged`, arbol.gedcom);
   const papeles = Array.isArray(o.papel) ? o.papel : [o.papel];
   for (const papel of papeles) {

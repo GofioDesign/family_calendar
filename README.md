@@ -111,6 +111,7 @@ La carpeta [`plantilla-repo-familia/`](plantilla-repo-familia/) es la base para 
    - `apodosFijos`: apodos que se aplican aunque el árbol no los traiga, por ejemplo `{ "Guacimara Guerra Esponda": "Guasi" }`.
    - `nombres`: con `"corto"` sale solo el nombre o el apodo, y el apellido únicamente si dos personas coinciden. Con `"completo"` (la opción por defecto) sale el nombre o apodo con el primer apellido.
    - `simbolos`: `{ "m": "†", "n": "*" }` (o `true`) pone símbolos en lugar de «En memoria de…» y «Nacimiento de…».
+   - `edad`: con `true` sale la edad que cumple cada uno («Guasi · 48»). Con `aniosRecuerdo: true` salen también los años en los recuerdos.
    - `paleta`: `clasica`, `atlantico`, `laurisilva`, `buganvilla`, `arena` o `bn` (blanco y negro).
    - `colores`: los cambios sueltos sobre la paleta, por ejemplo `{ "cumple": "#F4D35E" }`. Las claves son:
      - `acento`: el nombre del mes y los domingos;

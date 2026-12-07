@@ -162,6 +162,7 @@ footer.pie a{color:var(--mut)}
       <label class="campo">Nombre o texto<input type="text" id="nTexto" required placeholder="Aniversario de boda de Juan y Guaci"></label>
       <label class="campo">Día<input type="number" id="nDia" min="1" max="31" required></label>
       <label class="campo">Mes<select id="nMes"></select></label>
+      <label class="campo">Año (opcional)<input type="number" id="nAnio" min="1800" max="2200" style="width:96px" placeholder="1979"></label>
       <button class="btn peq">Añadir</button>
     </form>
   </section>
@@ -186,6 +187,8 @@ footer.pie a{color:var(--mut)}
         <span class="note" style="margin:0">p. ej. † ✝ ✟ 🕯️ ✿ · * ✶ ★ ❀</span></span>
     </div>
     <div class="row">
+      <label class="chk"><input type="checkbox" id="edad" checked> Edad que cumple (Guasi · 48)</label>
+      <label class="chk"><input type="checkbox" id="aniosRecuerdo"> Años en los recuerdos</label>
       <label class="chk"><input type="checkbox" id="luna" checked> Fases de la luna</label>
       <label class="chk"><input type="checkbox" id="avisos" checked> Avisos en el móvil (la víspera y el mismo día a las 9:00)</label>
     </div>
@@ -232,6 +235,7 @@ const pref = (() => { try { return JSON.parse(localStorage.getItem("calfam") || 
 st.renombres = pref.renombres || {};
 const guardarPref = () => { try { localStorage.setItem("calfam", JSON.stringify({ dedicatoria: $("#dedicatoria").value,
   papel: $("#papel").value, orientacion: $("#orientacion").value, paleta: $("#paleta").value, colores: coloresActuales(),
+  edad: $("#edad").checked, aniosRecuerdo: $("#aniosRecuerdo").checked,
   modoRecuerdo: $("#modoRecuerdo").value, simM: $("#simM").value, simN: $("#simN").value, desde: $("#desde").value, hasta: $("#hasta").value,
   yo: st.arbol?.personas.get(st.yo)?.completo ?? pref.yo, renombres: st.renombres, apodos: $("#apodos").checked, formato: $("#formato").value })); } catch {} };
 
@@ -260,6 +264,8 @@ verSimbolos();
 ["#modoRecuerdo", "#simM", "#simN"].forEach(s => $(s).addEventListener("input", () => { verSimbolos(); actualizar(); }));
 if (pref.apodos === false) $("#apodos").checked = false;
 if (pref.formato) $("#formato").value = pref.formato;
+if (pref.edad === false) $("#edad").checked = false;
+if (pref.aniosRecuerdo) $("#aniosRecuerdo").checked = true;
 const activar = (...ids) => ids.forEach(s => $(s).classList.remove("off"));
 
 // ── 1. archivos
@@ -290,6 +296,8 @@ function cargarCalendario(d) {
   if (d.paleta || d.colores || d.acento) ponerPaleta(d.paleta || "clasica", d.colores || (d.acento ? { acento: d.acento, cumple: d.acento, otro: d.acento } : null));
   if (d.simbolos) { $("#modoRecuerdo").value = "simbolos"; $("#simM").value = d.simbolos.m || ""; $("#simN").value = d.simbolos.n || ""; verSimbolos(); }
   if (d.luna != null) $("#luna").checked = d.luna;
+  if (d.edad != null) $("#edad").checked = d.edad;
+  if (d.aniosRecuerdo != null) $("#aniosRecuerdo").checked = d.aniosRecuerdo;
   $("#titulo").dataset.fijo = "1";
 }
 
@@ -433,7 +441,7 @@ function pintarEventos() {
   $("#eventos").innerHTML = porMes.map(({ m, ev }) => `<div class="mes"><h3>${m}</h3>` + ev.map(e => {
     const fuera = st.quitados.has(clave(e));
     return `<div class="ev ${fuera ? "fuera" : ""}"><span class="d">${e.d}</span><span class="i">${ICONO[e.t]}</span>
-      <span>${escapar(textoEvento(e))}</span>${e.manual ? '<span class="man">añadido</span>' : ""}
+      <span>${escapar(textoEvento(e))}${e.y && $("#anio").value - e.y > 0 && ((e.t === "c" && $("#edad").checked) || ((e.t === "m" || e.t === "n") && $("#aniosRecuerdo").checked)) ? ` <span class="rel">· ${$("#anio").value - e.y}</span>` : ""}</span>${e.manual ? '<span class="man">añadido</span>' : ""}
       ${fuera ? "" : `<button class="ed" data-k="${escapar(clave(e))}" data-id="${e.id || ""}" title="Cambiar el nombre">✎</button>`}
       <button class="x" data-k="${escapar(clave(e))}" title="${fuera ? "Volver a poner" : "Quitar"}">${fuera ? "↺" : "×"}</button></div>`;
   }).join("") + "</div>").join("") || `<p class="note">Todavía no hay eventos.</p>`;
@@ -455,17 +463,18 @@ const escapar = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&l
 
 $("#nuevo").onsubmit = e => {
   e.preventDefault();
-  const ev = { t: $("#nTipo").value, n: $("#nTexto").value.trim(), d: +$("#nDia").value, m: +$("#nMes").value, manual: true };
+  const ev = { t: $("#nTipo").value, n: $("#nTexto").value.trim(), d: +$("#nDia").value, m: +$("#nMes").value, manual: true,
+    ...(+$("#nAnio").value ? { y: +$("#nAnio").value } : {}) };
   const max = new Date(2024, ev.m, 0).getDate();
   if (!ev.n || ev.d < 1 || ev.d > max) { $("#nDia").setCustomValidity(`Ese mes tiene ${max} días`); $("#nDia").reportValidity(); return; }
   st.manuales.push(ev); st.quitados.delete(clave(ev));
-  $("#nTexto").value = ""; $("#nDia").value = "";
+  $("#nTexto").value = ""; $("#nDia").value = ""; $("#nAnio").value = "";
   if (!$("#s6").classList.contains("off")) actualizar(); else { activar("#s5", "#s6", "#s7"); actualizar(); }
 };
 $("#nDia").oninput = () => $("#nDia").setCustomValidity("");
 
 // ── 6 y 7. diseño y descargas
-["#anio", "#titulo", "#dedicatoria", "#papel", "#orientacion", "#luna", "#avisos"].forEach(s => $(s).addEventListener("input", actualizar));
+["#anio", "#titulo", "#dedicatoria", "#edad", "#aniosRecuerdo", "#papel", "#orientacion", "#luna", "#avisos"].forEach(s => $(s).addEventListener("input", actualizar));
 
 let t;
 function actualizar() {
@@ -481,6 +490,7 @@ function actualizar() {
 const opciones = () => ({ anio: +$("#anio").value || hoy.getFullYear(), titulo: $("#titulo").value.trim() || "Familia",
   dedicatoria: $("#dedicatoria").value.trim(), luna: $("#luna").checked,
   paleta: $("#paleta").value === "propia" ? "clasica" : $("#paleta").value, colores: coloresActuales(), simbolos: simbolos(),
+  edad: $("#edad").checked, aniosRecuerdo: $("#aniosRecuerdo").checked,
   papel: $("#papel").value, orientacion: $("#orientacion").value,
   zona: Intl.DateTimeFormat().resolvedOptions().timeZone || "Atlantic/Canary" });
 const html = () => C.generarHTML(eventosFinales(), { ...opciones(), fuentes: new URL("fonts/", location.href).href });
