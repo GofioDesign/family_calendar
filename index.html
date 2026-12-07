@@ -194,12 +194,14 @@ footer.pie a{color:var(--mut)}
   <section class="card off" id="s7">
     <h2><b>7</b>Descargar</h2>
     <div class="row">
-      <button class="btn" id="imprimir">PDF para imprimir</button>
+      <button class="btn" id="bajarPdf">Descargar PDF</button>
+      <button class="btn sec" id="imprimir">Imprimir</button>
       <button class="btn" id="bajarIcs">ICS (móvil, Google Calendar)</button>
       <button class="btn sec" id="bajarJson">JSON del calendario</button>
       <button class="btn sec" id="bajarHtml">Página HTML</button>
     </div>
-    <p class="ayuda"><b>PDF:</b> se abre el diálogo de impresión; elige <b>Guardar como PDF</b>, márgenes <b>ninguno</b> y activa <b>gráficos de fondo</b>. El tamaño y la orientación ya vienen puestos (mejor en Chrome o Edge).<br>
+    <p class="ayuda" id="progreso" hidden></p>
+    <p class="ayuda"><b>PDF:</b> se descarga directamente en el tamaño elegido (A3, A4…), sin necesitar ninguna impresora; tarda unos segundos. <b>Imprimir</b> abre el diálogo del navegador (márgenes «ninguno» y «gráficos de fondo» activados) por si prefieres imprimir directamente o guardar un PDF vectorial.<br>
     <b>ICS:</b> en Google Calendar, desde el ordenador, Configuración → Importar y exportar → Importar (mejor en un calendario nuevo solo para la familia). En el iPhone basta con abrir el archivo.<br>
     <b>JSON:</b> guarda la lista de eventos y el diseño para volver a cargarlos aquí, compartirlos o retocarlos.</p>
     <iframe id="vista" title="Vista previa del calendario"></iframe>
@@ -500,6 +502,41 @@ $("#bajarJson").onclick = () => {
   descargar(C.exportarJSON(eventosFinales(), o), nombreArchivo("json"), "application/json");
 };
 $("#bajarHtml").onclick = () => descargar(html(), nombreArchivo("html"), "text/html");
+// PDF directo: cada página se dibuja a ~200 ppp y se monta en un PDF del tamaño elegido.
+// Las librerías se cargan solo al pulsar el botón.
+const cargarScript = src => new Promise((ok, mal) => { if (document.querySelector(`script[src="${src}"]`)) return ok();
+  const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => mal(new Error("No se pudo cargar " + src)); document.head.append(s); });
+$("#bajarPdf").onclick = async () => {
+  const b = $("#bajarPdf"), prog = $("#progreso");
+  b.disabled = true; prog.hidden = false; prog.textContent = "Preparando el PDF…";
+  const marco = document.createElement("iframe");
+  try {
+    await cargarScript("https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js");
+    await cargarScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
+    const o = opciones();
+    const [mmW, mmH] = C.PAPELES_MM[o.papel] || C.PAPELES_MM.A3;
+    const vertical = o.orientacion === "vertical";
+    const ancho = vertical ? mmH : mmW, alto = vertical ? mmW : mmH;
+    marco.style.cssText = "position:fixed;left:-20000px;top:0;width:2200px;height:2200px;border:0";
+    document.body.append(marco);
+    marco.srcdoc = C.generarHTML(eventosFinales(), { ...o, fuentes: new URL("fonts/", location.href).href, captura: true });
+    await new Promise(r => (marco.onload = r));
+    await marco.contentDocument.fonts.ready;
+    const paginas = [...marco.contentDocument.querySelectorAll(".page")];
+    const escala = Math.min(3, (ancho / 25.4) * 200 / paginas[0].offsetWidth);
+    const pdf = new window.jspdf.jsPDF({ orientation: vertical ? "portrait" : "landscape", unit: "mm", format: [mmW, mmH], compress: true });
+    for (let i = 0; i < paginas.length; i++) {
+      prog.textContent = `Generando el PDF: página ${i + 1} de ${paginas.length}…`;
+      const lienzo = await window.html2canvas(paginas[i], { scale: escala, backgroundColor: null, logging: false, windowWidth: 2200 });
+      if (i) pdf.addPage([mmW, mmH], vertical ? "portrait" : "landscape");
+      pdf.addImage(lienzo.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, ancho, alto, undefined, "FAST");
+    }
+    pdf.save(nombreArchivo("pdf"));
+    prog.textContent = `PDF listo (${o.papel}, ${vertical ? "vertical" : "horizontal"}).`;
+  } catch (err) {
+    prog.textContent = `No se pudo generar el PDF: ${err.message}. Prueba con «Imprimir» → Guardar como PDF.`;
+  } finally { marco.remove(); b.disabled = false; }
+};
 $("#imprimir").onclick = async () => {
   const f = $("#vista"), doc = html();
   if (f.srcdoc !== doc) { f.srcdoc = doc; await new Promise(r => (f.onload = r)); }

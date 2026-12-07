@@ -560,6 +560,8 @@ export function fasesLuna(anio, zona = "Atlantic/Canary") {
 
 // ───────────────────────────────────────────────────────────── calendario imprimible (A3 apaisado)
 // ancho y alto en px a 96 ppp (horizontal) y nombre para @page
+/** Tamaño de cada papel en milímetros (horizontal). */
+export const PAPELES_MM = { A3: [420, 297], A4: [297, 210], Carta: [279.4, 215.9], Tabloide: [431.8, 279.4] };
 export const PAPELES = { A3: [1587, 1123, "A3"], A4: [1123, 794, "A4"], Carta: [1056, 816, "letter"], Tabloide: [1632, 1056, "ledger"] };
 
 /** Paletas de color del calendario. Claves:
@@ -590,7 +592,7 @@ const escHTML = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&l
 export function generarHTML(ev, {
   anio = new Date().getFullYear() + 1, titulo = "Familia", dedicatoria = "", acento = null,
   luna = true, zona = "Atlantic/Canary", fuentes = "fonts/", papel = "A3", orientacion = "horizontal",
-  paleta = "clasica", colores = {}, simbolos = null,
+  paleta = "clasica", colores = {}, simbolos = null, captura = false,
 } = {}) {
   // colores: paleta elegida + los cambios sueltos; «acento» (versiones anteriores) tiñe mes, domingos, cumples y otras fechas
   const P = { ...PALETAS.clasica, ...(PALETAS[paleta] || {}), ...(acento ? { acento, cumple: acento, otro: acento } : {}), ...colores };
@@ -617,7 +619,7 @@ export function generarHTML(ev, {
     ff("Brico", 500, "bricolage-grotesque-latin-500-normal.woff2"), ff("Brico", 700, "bricolage-grotesque-latin-700-normal.woff2"),
     `@page{size:${pp[2]} ${vertical ? "portrait" : "landscape"};margin:0}*{box-sizing:border-box}
 body{margin:0;font-family:Inter,sans-serif;color:${INK};-webkit-print-color-adjust:exact;print-color-adjust:exact;background:${P.fondo}}
-.page{width:${LW}px;height:${LH}px;zoom:${z};padding:52px 56px 44px;display:flex;flex-direction:column;gap:22px;break-after:page;overflow:hidden;background:${P.fondo}}
+.page{width:${LW}px;height:${LH}px;zoom:${captura ? 1 : z};padding:52px 56px 44px;display:flex;flex-direction:column;gap:22px;break-after:page;overflow:hidden;background:${P.fondo}}
 .page:last-child{break-after:auto}
 header{display:flex;align-items:flex-end;justify-content:space-between}
 h1{margin:0;display:inline;font-family:Brico;font-weight:700;font-size:84px;line-height:.95;color:${P.acento}}
@@ -639,7 +641,7 @@ footer{display:flex;justify-content:space-between;align-items:center;gap:20px;fo
 footer .l{flex-wrap:wrap}
 footer .l{display:flex;gap:22px;align-items:center}
 footer span{display:flex;gap:6px;align-items:center}
-@media screen{body{background:#e9ebee}.page{margin:0 auto 24px;box-shadow:0 2px 12px rgba(0,0,0,.12)}}
+${captura ? "" : "@media screen{body{background:#e9ebee}.page{margin:0 auto 24px;box-shadow:0 2px 12px rgba(0,0,0,.12)}}"}
 @media print{body{background:${P.fondo}}}`].join("\n");
 
   const conSim = simbolos && (simbolos.m || simbolos.n);

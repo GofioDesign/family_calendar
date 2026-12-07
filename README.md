@@ -53,7 +53,7 @@ Desde el calendario, con un árbol cargado, el enlace «Revisar o corregir el á
 4. **Revisa a las personas**: puedes marcar o desmarcar a cualquiera.
 5. **Revisa los eventos**: puedes quitar los que no quieras y añadir otros a mano (aniversarios, santos, una fecha aproximada que sí quieras poner…).
 6. **Diseño**: año, título, dedicatoria, papel y orientación. También la **paleta**: seis predefinidas (una en blanco y negro) o la tuya propia, color a color. Los recuerdos pueden ir **con texto o con símbolos** (por defecto † y \*, cambiables). Y la opción de mostrar las fases de la luna.
-7. **Descarga** el PDF (desde el diálogo de impresión, «Guardar como PDF»), el ICS o el JSON.
+7. **Descarga** el PDF, el ICS o el JSON. El PDF se genera directamente en el tamaño elegido, sin necesitar una impresora A3 instalada: cada página se dibuja a unos 200 ppp. «Imprimir» abre el diálogo del navegador, por si prefieres imprimir directamente o guardar un PDF vectorial.
 
 ### Qué fechas entran
 
