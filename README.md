@@ -8,6 +8,31 @@ Convierte un árbol genealógico en un **calendario de cumpleaños y recuerdos**
 
 **Úsalo en el navegador:** abre `index.html` (o la web de GitHub Pages de este repositorio). Todo se procesa en tu ordenador y el árbol no se envía a ningún sitio.
 
+## Editor del árbol
+
+`editor.html` sirve para revisar y corregir el árbol antes de hacer el calendario, o simplemente para tenerlo limpio. Abres un `.ged` o el `.json` de Lineage y aparece una tabla con todas las personas.
+
+- **Qué se edita en la tabla:** nombre, apellidos, apodo, sexo, fecha y lugar de nacimiento, si ha fallecido, y fecha y lugar de defunción.
+- **Fechas:** escribe `13/01/1979`, `01/1979`, `1979`, `c. 1980`, `est. 06/01/2027` o directamente en GEDCOM (`ABT 1980`). Si la fecha no es válida (un 31 de febrero, por ejemplo), la casilla se marca.
+- **Relaciones (👪):** padres, parejas e hijos, que se pueden añadir o quitar. Si dos familias tienen la misma pareja, se unen solas.
+- **Altas y bajas:** puedes añadir y borrar personas. Al borrar a alguien, se quita también de sus familias.
+- **Filtros para encontrar lo que falta:**
+  - vivos sin fecha completa;
+  - fechas aproximadas;
+  - fallecidos sin fechas;
+  - nombres repetidos (el fallo de Lineage «Celia Faustina Faustina»);
+  - posibles duplicados;
+  - personas sin familia;
+  - personas con apodo;
+  - personas que has cambiado.
+- **Ordenar y buscar:** clic en la cabecera de una columna para ordenar, y un buscador por nombre o lugar.
+- **Deshacer** los últimos cambios.
+- **Descargar el GEDCOM corregido**, o **pasarlo directamente al calendario**.
+
+Se conserva todo lo que el editor no toca (notas, fuentes, otros eventos…). Al guardar, se regeneran las referencias `FAMS`/`FAMC` para que el archivo sea coherente.
+
+Desde el calendario, con un árbol cargado, el enlace «Revisar o corregir el árbol en el editor» lo abre ya cargado.
+
 ## Cómo funciona
 
 1. **Sube tu árbol** en **GEDCOM** (`.ged`) o en **JSON**: la exportación de Lineage o cualquier JSON con `persons`, `parentChildRelations` y `partnerships`.
@@ -89,7 +114,8 @@ Tipos de evento en JSON: `c` (cumpleaños), `m` (en memoria de), `n` (nacimiento
 
 ## Archivos
 
-- `index.html`: la herramienta web.
+- `index.html`: la herramienta web del calendario.
+- `editor.html`: el editor del árbol.
 - `calfam.js`: el motor, que funciona igual en el navegador y en Node, sin dependencias. Hace lo siguiente:
   - lee y fusiona GEDCOM;
   - convierte el JSON de Lineage;

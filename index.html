@@ -100,7 +100,11 @@ footer.pie a{color:var(--mut)}
     </label>
     <ul class="files" id="lista"></ul>
     <p class="note" id="infoArbol"></p>
-    <button class="btn link hidden" id="bajarGed">Descargar el árbol fusionado (GEDCOM)</button>
+    <div class="row" style="margin-top:6px;gap:18px">
+      <button class="btn link hidden" id="bajarGed">Descargar el árbol fusionado (GEDCOM)</button>
+      <button class="btn link hidden" id="editarArbol">Revisar o corregir el árbol en el editor →</button>
+      <a class="btn link" href="editor.html" id="enlaceEditor">Abrir el editor de GEDCOM</a>
+    </div>
   </section>
 
   <section class="card off" id="s2">
@@ -260,6 +264,8 @@ function rehacerArbol() {
   const hay = !!st.arbol;
   ["#s2", "#s3", "#s4"].forEach(s => $(s).classList.toggle("off", !hay));
   $("#bajarGed").classList.toggle("hidden", st.fuentes.length < 2);
+  $("#editarArbol").classList.toggle("hidden", !hay);
+  $("#enlaceEditor").classList.toggle("hidden", hay);
   if (hay) {
     const np = [...st.arbol.personas.values()].filter(p => !p.mascota);
     $("#infoArbol").textContent = `${np.length} personas` + (st.fuentes.length > 1 ? ` · ${st.arbol.duplicados.length} estaban en más de un árbol y se han unido` : "");
@@ -272,6 +278,17 @@ function rehacerArbol() {
   elegirYo();
 }
 $("#bajarGed").onclick = () => descargar(st.arbol.gedcom, "arbol-fusionado.ged", "text/plain");
+$("#editarArbol").onclick = () => {
+  const una = st.fuentes.length === 1;
+  try { sessionStorage.setItem("calfam-editar", JSON.stringify({ nombre: una ? st.fuentes[0].nombre.replace(/\.json$/i, ".ged") : "arbol-fusionado.ged",
+    texto: una ? st.fuentes[0].gedcom : st.arbol.gedcom })); } catch {}
+  location.href = "editor.html";
+};
+// árbol que llega desde el editor
+try {
+  const v = location.hash === "#desde-editor" && JSON.parse(sessionStorage.getItem("calfam-gedcom") || "null");
+  if (v) { sessionStorage.removeItem("calfam-gedcom"); history.replaceState(null, "", location.pathname); st.fuentes.push({ nombre: v.nombre, gedcom: v.texto }); setTimeout(rehacerArbol); }
+} catch {}
 
 // ── 2 y 3. quién eres y amplitud
 $("#yo").onchange = elegirYo;
