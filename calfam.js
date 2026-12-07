@@ -87,10 +87,12 @@ function personaDeNodo(n) {
   const primer = primerApellido(apellidos);
   // apodo: NICK del nombre principal o, si no hay, un segundo NAME de tipo AKA
   let apodo = "";
-  const nick = (sub(nm, "NICK")?.valor || "").trim();
+  // (Lineage a veces cuelga el NICK de un segundo NAME vacío, así que se busca en todos)
+  const nombres = subs(n, "NAME");
+  const nick = ([nm, ...nombres.filter(x => x !== nm)].map(x => sub(x, "NICK")?.valor || "").find(v => v.trim()) || "").trim();
   if (nick) apodo = [nick, primer].filter(Boolean).join(" ");
   else {
-    const aka = subs(n, "NAME").find(x => x !== nm && /^aka$/i.test(sub(x, "TYPE")?.valor || ""));
+    const aka = nombres.find(x => x !== nm && x.valor.trim() && /^(aka|alias|nickname)$/i.test(sub(x, "TYPE")?.valor || ""));
     if (aka) {
       const [ap = "", aa = ""] = aka.valor.split("/");
       const pilaAka = ap.replace(/\s+/g, " ").trim() || (sub(aka, "GIVN")?.valor || "").trim();
@@ -134,15 +136,14 @@ export function fusionar(textos, nombre = "Familia") {
       if (igual) {
         mapa.set(n.xref, igual.id);
         duplicados.push(p.etiqueta);
-        const otro = n;
+        let kept = igual.nodo, drop = n;
         if (tamano(n) > tamano(igual.nodo)) {
           n.xref = igual.id;
           indis[indis.indexOf(igual.nodo)] = n;
-          [igual.nodo, n] = [n, igual.nodo];
-          igual.p = { ...p, id: igual.id };
+          igual.nodo = n;
+          [kept, drop] = [n, kept];
         }
         // que no se pierdan apodos ni alias del registro descartado
-        const kept = igual.nodo, drop = kept === otro ? n : otro;
         const nmK = sub(kept, "NAME"), nmD = sub(drop, "NAME");
         if (nmK && nmD && !sub(nmK, "NICK") && sub(nmD, "NICK")) nmK.hijos.push(sub(nmD, "NICK"));
         const akas = valor => subs(valor, "NAME").filter(x => /^aka$/i.test(sub(x, "TYPE")?.valor || ""));
