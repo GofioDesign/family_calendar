@@ -19,7 +19,7 @@ jobs:
       - name: Descargar la herramienta
         uses: actions/checkout@v4
         with:
-          repository: gofio-design/family_calendar
+          repository: GofioDesign/family_calendar
           path: .herramienta
 
       - uses: actions/setup-node@v4
