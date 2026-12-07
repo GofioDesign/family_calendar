@@ -78,6 +78,11 @@ input[type=checkbox]{accent-color:var(--acc);width:17px;height:17px}
 .nuevo .campo:nth-child(2){flex:1;min-width:220px}
 .nuevo input[type=number]{width:80px}
 .resumen{font-size:15px;margin:0 0 14px}
+details.colores{margin-top:14px}
+details.colores summary{cursor:pointer;font-size:14px;color:var(--mut)}
+.paleta{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px 14px;margin-top:10px}
+.paleta label{display:flex;align-items:center;gap:8px;font-size:13.5px}
+.paleta input[type=color]{width:38px;height:28px;border:1px solid var(--line);border-radius:6px;padding:2px;background:#fff}
 #vista{width:100%;height:620px;border:1px solid var(--line);border-radius:10px;background:#e9ebee;margin-top:16px}
 .ayuda{font-size:13.5px;color:var(--mut);margin:12px 0 0}
 footer.pie{max-width:1100px;margin:0 auto;padding:0 24px 40px;font-size:13px;color:var(--mut)}
@@ -135,7 +140,9 @@ footer.pie a{color:var(--mut)}
       <button class="btn sec peq" id="ninguno">Desmarcar todo</button>
       <button class="btn sec peq" id="reset">Volver a la amplitud</button>
     </div>
-    <div class="row" style="margin:0 0 12px"><label class="chk"><input type="checkbox" id="apodos" checked> Usar apodos y alias del árbol (NICK / AKA)</label>
+    <div class="row" style="margin:0 0 12px"><label class="campo" style="flex-direction:row;align-items:center;gap:8px;font-size:14px;color:var(--ink)">Nombres
+        <select id="formato"><option value="corto">Solo nombre o apodo (apellido solo si se repite)</option><option value="completo">Nombre o apodo + primer apellido</option></select></label>
+      <label class="chk"><input type="checkbox" id="apodos" checked> Usar apodos y alias del árbol (NICK / AKA)</label>
       <span class="note" style="margin:0">Pulsa ✎ para cambiar cómo sale alguien en el calendario.</span></div>
     <div id="gente"></div>
   </section>
@@ -165,9 +172,18 @@ footer.pie a{color:var(--mut)}
       <label class="campo">Año<input type="number" id="anio" min="1900" max="2200"></label>
       <label class="campo">Título<input type="text" id="titulo" placeholder="Familia González"></label>
       <label class="campo">Dedicatoria (pie de página)<input type="text" id="dedicatoria" placeholder="Con cariño de…"></label>
-      <label class="campo">Color<input type="color" id="acento" value="#B5432F"></label>
+      <label class="campo">Paleta<select id="paleta"></select></label>
       <label class="campo">Papel<select id="papel"><option>A3</option><option>A4</option><option value="Carta">Carta (Letter)</option><option value="Tabloide">Tabloide (11×17")</option></select></label>
       <label class="campo">Orientación<select id="orientacion"><option value="horizontal">Horizontal</option><option value="vertical">Vertical</option></select></label>
+    </div>
+    <details class="colores" id="detColores"><summary>Colores uno a uno</summary><div class="paleta" id="colores"></div></details>
+    <div class="row">
+      <label class="campo" style="flex-direction:row;align-items:center;gap:8px;font-size:14px;color:var(--ink)">Recuerdos
+        <select id="modoRecuerdo"><option value="texto">«En memoria de…» / «Nacimiento de…»</option><option value="simbolos">Con símbolos</option></select></label>
+      <span id="simbolosBox" class="hidden" style="display:flex;gap:10px;align-items:center;font-size:14px">
+        fallecimiento <input type="text" id="simM" value="†" maxlength="4" style="width:56px;text-align:center">
+        nacimiento <input type="text" id="simN" value="*" maxlength="4" style="width:56px;text-align:center">
+        <span class="note" style="margin:0">p. ej. † ✝ ✟ 🕯️ ✿ · * ✶ ★ ❀</span></span>
     </div>
     <div class="row">
       <label class="chk"><input type="checkbox" id="luna" checked> Fases de la luna</label>
@@ -200,7 +216,10 @@ const GRADOS = ["tú y tu pareja", "padres e hijos", "hermanos, abuelos, nietos"
   "hijos de primos, tíos segundos", "primos segundos", "7.º grado", "8.º grado"];
 const PRESETS = [["Familia cercana", 0, 2], ["Con tíos y sobrinos", 0, 3], ["Con primos", 0, 4], ["Más amplia", 0, 6], ["Solo primos y tíos abuelos", 4, 4]];
 const ICONO = { c: "🎂", m: "🕯️", n: "🕯️", o: "📅" };
-const PREFIJO = { c: "", m: "En memoria de ", n: "Nacimiento de ", o: "" };
+const COLORES = [["acento", "Mes y domingos"], ["cumple", "Cumpleaños"], ["recuerdo", "Recuerdos"], ["otro", "Otras fechas"], ["texto", "Texto"],
+  ["secundario", "Texto secundario"], ["fondo", "Fondo"], ["finde", "Fin de semana"], ["vacio", "Días de otro mes"], ["lineas", "Líneas"], ["luna", "Luna"]];
+const simbolos = () => $("#modoRecuerdo").value === "simbolos" ? { m: $("#simM").value.trim(), n: $("#simN").value.trim() } : null;
+const textoEvento = e => e.t === "m" || e.t === "n" ? C.textoRecuerdo(e, simbolos()) : e.n;
 const clave = e => `${e.t}|${e.m}|${e.d}|${e.n}`;
 
 const st = { fuentes: [], arbol: null, yo: "", rels: null, base: new Set(), extra: new Set(), quitar: new Set(),
@@ -209,9 +228,10 @@ const st = { fuentes: [], arbol: null, yo: "", rels: null, base: new Set(), extr
 // preferencias ligeras (no se guarda ningún dato del árbol)
 const pref = (() => { try { return JSON.parse(localStorage.getItem("calfam") || "{}"); } catch { return {}; } })();
 st.renombres = pref.renombres || {};
-const guardarPref = () => { try { localStorage.setItem("calfam", JSON.stringify({ dedicatoria: $("#dedicatoria").value, acento: $("#acento").value,
-  papel: $("#papel").value, orientacion: $("#orientacion").value, desde: $("#desde").value, hasta: $("#hasta").value,
-  yo: st.arbol?.personas.get(st.yo)?.completo ?? pref.yo, renombres: st.renombres, apodos: $("#apodos").checked })); } catch {} };
+const guardarPref = () => { try { localStorage.setItem("calfam", JSON.stringify({ dedicatoria: $("#dedicatoria").value,
+  papel: $("#papel").value, orientacion: $("#orientacion").value, paleta: $("#paleta").value, colores: coloresActuales(),
+  modoRecuerdo: $("#modoRecuerdo").value, simM: $("#simM").value, simN: $("#simN").value, desde: $("#desde").value, hasta: $("#hasta").value,
+  yo: st.arbol?.personas.get(st.yo)?.completo ?? pref.yo, renombres: st.renombres, apodos: $("#apodos").checked, formato: $("#formato").value })); } catch {} };
 
 // ── controles iniciales
 $("#desde").innerHTML = $("#hasta").innerHTML = GRADOS.map((g, i) => `<option value="${i}">Grado ${i} · ${g}</option>`).join("");
@@ -220,8 +240,24 @@ $("#presets").innerHTML = PRESETS.map(([t, a, b]) => `<button type="button" clas
 $("#nMes").innerHTML = MESES.map((m, i) => `<option value="${i + 1}">${m}</option>`).join("");
 const hoy = new Date();
 $("#anio").value = hoy.getFullYear() + (hoy.getMonth() >= 8 ? 1 : 0);
-for (const k of ["dedicatoria", "acento", "papel", "orientacion"]) if (pref[k]) $("#" + k).value = pref[k];
+for (const k of ["dedicatoria", "papel", "orientacion", "modoRecuerdo", "simM", "simN"]) if (pref[k]) $("#" + k).value = pref[k];
+// paletas
+$("#paleta").innerHTML = Object.entries(C.PALETAS).map(([k, p]) => `<option value="${k}">${p.nombre}</option>`).join("") + `<option value="propia">Propia</option>`;
+$("#colores").innerHTML = COLORES.map(([k, t]) => `<label><input type="color" data-col="${k}">${t}</label>`).join("");
+function ponerPaleta(nombre, propios) {
+  const base = C.PALETAS[nombre] || C.PALETAS.clasica;
+  $("#paleta").value = C.PALETAS[nombre] ? nombre : "propia";
+  COLORES.forEach(([k]) => { $(`[data-col="${k}"]`).value = (propios && propios[k]) || base[k]; });
+}
+const coloresActuales = () => Object.fromEntries(COLORES.map(([k]) => [k, $(`[data-col="${k}"]`).value]));
+ponerPaleta(pref.paleta || "clasica", pref.colores);
+$("#paleta").onchange = () => { if ($("#paleta").value !== "propia") ponerPaleta($("#paleta").value); else $("#detColores").open = true; actualizar(); };
+$("#colores").addEventListener("input", () => { $("#paleta").value = "propia"; actualizar(); });
+const verSimbolos = () => $("#simbolosBox").classList.toggle("hidden", $("#modoRecuerdo").value !== "simbolos");
+verSimbolos();
+["#modoRecuerdo", "#simM", "#simN"].forEach(s => $(s).addEventListener("input", () => { verSimbolos(); actualizar(); }));
 if (pref.apodos === false) $("#apodos").checked = false;
+if (pref.formato) $("#formato").value = pref.formato;
 const activar = (...ids) => ids.forEach(s => $(s).classList.remove("off"));
 
 // ── 1. archivos
@@ -248,7 +284,9 @@ async function cargar(lista) {
 
 function cargarCalendario(d) {
   st.manuales.push(...(d.eventos || []).map(e => ({ ...e, manual: true })));
-  for (const k of ["anio", "titulo", "dedicatoria", "acento", "papel", "orientacion"]) if (d[k] != null) $("#" + k).value = d[k];
+  for (const k of ["anio", "titulo", "dedicatoria", "papel", "orientacion"]) if (d[k] != null) $("#" + k).value = d[k];
+  if (d.paleta || d.colores || d.acento) ponerPaleta(d.paleta || "clasica", d.colores || (d.acento ? { acento: d.acento, cumple: d.acento, otro: d.acento } : null));
+  if (d.simbolos) { $("#modoRecuerdo").value = "simbolos"; $("#simM").value = d.simbolos.m || ""; $("#simN").value = d.simbolos.n || ""; verSimbolos(); }
   if (d.luna != null) $("#luna").checked = d.luna;
   $("#titulo").dataset.fijo = "1";
 }
@@ -324,6 +362,8 @@ function pintarGente() {
   if (!st.arbol) { $("#gente").innerHTML = ""; return; }
   const q = C.normalizar($("#buscar").value || "");
   const sel = elegidas(), grupos = new Map();
+  // el nombre que sale en el calendario (en formato corto depende de quién más sale)
+  const visibles = new Map(C.eventos(st.arbol, sel, { recordatorios: $("#recuerdos").checked, ...opNombres() }).ev.map(e => [e.id, e.n]));
   for (const [id, p] of st.arbol.personas) {
     if (p.mascota || (q && !C.normalizar(p.completo).includes(q))) continue;
     const r = st.rels?.get(id) || { tipo: "otro", grado: null, rel: "" };
@@ -336,7 +376,7 @@ function pintarGente() {
     grupos.get(k).sort((a, b) => a.p.completo.localeCompare(b.p.completo, "es")).map(({ id, p, r }) => {
       const falta = p.fallecida ? (p.fall?.exacta || p.nac?.exacta ? "" : "sin fechas exactas")
         : p.nac?.exacta ? "" : p.nac ? `fecha incompleta (${p.nac.texto})` : "sin fecha";
-      const visible = C.nombreVisible(p, opNombres());
+      const visible = visibles.get(id) || C.nombreVisible(p, opNombres());
       return `<label class="per ${falta || (p.fallecida && !$("#recuerdos").checked) ? "muted" : ""}"><input type="checkbox" data-id="${id}" ${sel.has(id) ? "checked" : ""}>
         <span>${escapar(p.etiqueta)}${p.fallecida ? " †" : ""}</span>${visible !== p.etiqueta ? `<span class="ap">→ ${escapar(visible)}</span>` : ""}
         <span class="rel">${r.tipo === "yo" ? "tú" : r.tipo === "otro" ? "" : r.rel}</span>
@@ -351,8 +391,8 @@ function pintarGente() {
   });
 }
 $("#buscar").oninput = pintarGente;
-$("#apodos").onchange = () => { pintarGente(); actualizar(); };
-const opNombres = () => ({ apodos: $("#apodos").checked, renombres: st.renombres });
+$("#apodos").onchange = $("#formato").onchange = () => { pintarGente(); actualizar(); };
+const opNombres = () => ({ apodos: $("#apodos").checked, renombres: st.renombres, formato: $("#formato").value });
 
 function renombrar(id) {
   const p = st.arbol.personas.get(id);
@@ -360,7 +400,7 @@ function renombrar(id) {
   const nuevo = prompt(`¿Cómo quieres que salga ${p.completo} en el calendario?\n(Déjalo vacío para volver a «${$("#apodos").checked && p.apodo ? p.apodo : p.etiqueta}».)`, actual);
   if (nuevo === null) return;
   const limpio = nuevo.trim();
-  const porDefecto = ($("#apodos").checked && p.apodo) || p.etiqueta;
+  const porDefecto = C.nombreVisible(p, { ...opNombres(), renombres: {} });
   if (!limpio || limpio === porDefecto) delete st.renombres[p.completo]; else st.renombres[p.completo] = limpio;
   pintarGente(); actualizar();
 }
@@ -391,7 +431,7 @@ function pintarEventos() {
   $("#eventos").innerHTML = porMes.map(({ m, ev }) => `<div class="mes"><h3>${m}</h3>` + ev.map(e => {
     const fuera = st.quitados.has(clave(e));
     return `<div class="ev ${fuera ? "fuera" : ""}"><span class="d">${e.d}</span><span class="i">${ICONO[e.t]}</span>
-      <span>${PREFIJO[e.t]}${escapar(e.n)}</span>${e.manual ? '<span class="man">añadido</span>' : ""}
+      <span>${escapar(textoEvento(e))}</span>${e.manual ? '<span class="man">añadido</span>' : ""}
       ${fuera ? "" : `<button class="ed" data-k="${escapar(clave(e))}" data-id="${e.id || ""}" title="Cambiar el nombre">✎</button>`}
       <button class="x" data-k="${escapar(clave(e))}" title="${fuera ? "Volver a poner" : "Quitar"}">${fuera ? "↺" : "×"}</button></div>`;
   }).join("") + "</div>").join("") || `<p class="note">Todavía no hay eventos.</p>`;
@@ -423,7 +463,7 @@ $("#nuevo").onsubmit = e => {
 $("#nDia").oninput = () => $("#nDia").setCustomValidity("");
 
 // ── 6 y 7. diseño y descargas
-["#anio", "#titulo", "#dedicatoria", "#acento", "#papel", "#orientacion", "#luna", "#avisos"].forEach(s => $(s).addEventListener("input", actualizar));
+["#anio", "#titulo", "#dedicatoria", "#papel", "#orientacion", "#luna", "#avisos"].forEach(s => $(s).addEventListener("input", actualizar));
 
 let t;
 function actualizar() {
@@ -431,13 +471,14 @@ function actualizar() {
   clearTimeout(t);
   t = setTimeout(() => {
     $("#vista").srcdoc = html();
-    document.documentElement.style.setProperty("--acc", $("#acento").value);
+    document.documentElement.style.setProperty("--acc", $('[data-col="acento"]').value);
     guardarPref();
   }, 200);
 }
 
 const opciones = () => ({ anio: +$("#anio").value || hoy.getFullYear(), titulo: $("#titulo").value.trim() || "Familia",
-  dedicatoria: $("#dedicatoria").value.trim(), acento: $("#acento").value, luna: $("#luna").checked,
+  dedicatoria: $("#dedicatoria").value.trim(), luna: $("#luna").checked,
+  paleta: $("#paleta").value === "propia" ? "clasica" : $("#paleta").value, colores: coloresActuales(), simbolos: simbolos(),
   papel: $("#papel").value, orientacion: $("#orientacion").value,
   zona: Intl.DateTimeFormat().resolvedOptions().timeZone || "Atlantic/Canary" });
 const html = () => C.generarHTML(eventosFinales(), { ...opciones(), fuentes: new URL("fonts/", location.href).href });
@@ -452,7 +493,7 @@ function descargar(contenido, nombre, tipo) {
 
 $("#bajarIcs").onclick = () => {
   const o = opciones();
-  descargar(C.generarICS(eventosFinales(), { nombre: o.titulo, anio: o.anio, zona: o.zona, avisos: $("#avisos").checked }), nombreArchivo("ics"), "text/calendar");
+  descargar(C.generarICS(eventosFinales(), { nombre: o.titulo, anio: o.anio, zona: o.zona, avisos: $("#avisos").checked, simbolos: o.simbolos }), nombreArchivo("ics"), "text/calendar");
 };
 $("#bajarJson").onclick = () => {
   const { zona, ...o } = opciones();

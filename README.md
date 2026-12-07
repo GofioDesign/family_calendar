@@ -52,7 +52,7 @@ Desde el calendario, con un árbol cargado, el enlace «Revisar o corregir el á
    Si activas **familia política**, entran también las parejas de tus parientes y la familia de tu pareja (suegros, cuñados…), con el mismo grado. También puedes marcar **todo el árbol**.
 4. **Revisa a las personas**: puedes marcar o desmarcar a cualquiera.
 5. **Revisa los eventos**: puedes quitar los que no quieras y añadir otros a mano (aniversarios, santos, una fecha aproximada que sí quieras poner…).
-6. **Diseño**: año, título, dedicatoria, color, papel, orientación y fases de la luna.
+6. **Diseño**: año, título, dedicatoria, papel y orientación. También la **paleta**: seis predefinidas (una en blanco y negro) o la tuya propia, color a color. Los recuerdos pueden ir **con texto o con símbolos** (por defecto † y \*, cambiables). Y la opción de mostrar las fases de la luna.
 7. **Descarga** el PDF (desde el diálogo de impresión, «Guardar como PDF»), el ICS o el JSON.
 
 ### Qué fechas entran
@@ -108,6 +108,17 @@ La carpeta [`plantilla-repo-familia/`](plantilla-repo-familia/) es la base para 
    - `quitarEventos`: eventos que no quieres, con el formato `"t|mes|día|Nombre"`.
    - `renombrar`: cómo quieres que salga alguien, por ejemplo `{ "Antonio González Carlos": "Abuelo Antonio" }`. La clave es su nombre completo en el árbol. Va dentro de cada calendario o en `comun`.
    - `apodos`: con `false` no se usan los apodos del árbol.
+   - `apodosFijos`: apodos que se aplican aunque el árbol no los traiga, por ejemplo `{ "Guacimara Guerra Esponda": "Guasi" }`.
+   - `nombres`: con `"corto"` sale solo el nombre o el apodo, y el apellido únicamente si dos personas coinciden. Con `"completo"` (la opción por defecto) sale el nombre o apodo con el primer apellido.
+   - `simbolos`: `{ "m": "†", "n": "*" }` (o `true`) pone símbolos en lugar de «En memoria de…» y «Nacimiento de…».
+   - `paleta`: `clasica`, `atlantico`, `laurisilva`, `buganvilla`, `arena` o `bn` (blanco y negro).
+   - `colores`: los cambios sueltos sobre la paleta, por ejemplo `{ "cumple": "#F4D35E" }`. Las claves son:
+     - `acento`: el nombre del mes y los domingos;
+     - `texto` y `secundario`: el texto principal y el secundario;
+     - `cumple`, `recuerdo` y `otro`: los cumpleaños, los recuerdos y las otras fechas;
+     - `fondo` y `finde`: el fondo de la página y el de sábados y domingos;
+     - `vacio`: los días de otro mes;
+     - `lineas` y `luna`: las líneas de la cuadrícula y las fases de la luna.
 3. Cada vez que subas un árbol nuevo, la acción genera los calendarios y los publica en la release **«calendario»** del repositorio. Desde ahí se descargan el PDF y el ICS.
 
 Tipos de evento en JSON: `c` (cumpleaños), `m` (en memoria de), `n` (nacimiento de), `o` (otra fecha).

@@ -86,24 +86,24 @@ function personaDeNodo(n) {
   const apellidos = (ape || surn).trim();
   const primer = primerApellido(apellidos);
   // apodo: NICK del nombre principal o, si no hay, un segundo NAME de tipo AKA
-  let apodo = "";
+  let apodo = "", apodoSolo = "";
   // (Lineage a veces cuelga el NICK de un segundo NAME vacío, así que se busca en todos)
   const nombres = subs(n, "NAME");
   const nick = ([nm, ...nombres.filter(x => x !== nm)].map(x => sub(x, "NICK")?.valor || "").find(v => v.trim()) || "").trim();
   // un apodo de una palabra lleva el primer apellido («Guasi Guerra»); uno de varias
   // palabras va tal cual («Abuelo Justo», «Titi Mana»)
   const conApellido = (a, ap) => a.trim().split(/\s+/).length > 1 ? a.trim() : [a.trim(), ap].filter(Boolean).join(" ");
-  if (nick && normalizar(nick) !== normalizar(nombre)) apodo = conApellido(nick, primer);
+  if (nick && normalizar(nick) !== normalizar(nombre)) { apodoSolo = nick.trim(); apodo = conApellido(nick, primer); }
   else {
     const aka = nombres.find(x => x !== nm && x.valor.trim() && /^(aka|alias|nickname)$/i.test(sub(x, "TYPE")?.valor || ""));
     if (aka) {
       const [ap = "", aa = ""] = aka.valor.split("/");
       const pilaAka = ap.replace(/\s+/g, " ").trim() || (sub(aka, "GIVN")?.valor || "").trim();
-      if (pilaAka) apodo = aa.trim() ? [pilaAka, primerApellido(aa.trim())].join(" ") : conApellido(pilaAka, primer);
+      if (pilaAka) { apodoSolo = pilaAka; apodo = aa.trim() ? [pilaAka, primerApellido(aa.trim())].join(" ") : conApellido(pilaAka, primer); }
     }
   }
   return {
-    id: n.xref, nombre, apellidos, apodo,
+    id: n.xref, nombre, apellidos, apodo, apodoSolo, primer,
     etiqueta: [nombre, primer].filter(Boolean).join(" "),
     completo: [nombre, apellidos].filter(Boolean).join(" "),
     sexo: sub(n, "SEX")?.valor || "U",
@@ -400,19 +400,57 @@ export function seleccionar(arbol, yo, { grado, desde = 0, hasta = 4, politica =
 // ───────────────────────────────────────────────────────────── eventos
 /** c = cumpleaños (vivos), m = aniversario de fallecimiento, n = nacimiento de alguien fallecido.
  *  Las fechas aproximadas o incompletas no entran. */
-/** Nombre con el que sale alguien en el calendario: el que le hayas puesto a mano
- *  (renombres, por nombre completo o por id), su apodo del árbol o nombre + primer apellido. */
-export function nombreVisible(p, { apodos = true, renombres = {} } = {}) {
-  const r = renombres instanceof Map ? (renombres.get(p.completo) ?? renombres.get(p.id)) : (renombres[p.completo] ?? renombres[p.id]);
-  return (r && r.trim()) || (apodos && p.apodo) || p.etiqueta;
+/** Formas posibles del nombre, de la más corta a la más larga. */
+function formasNombre(p, apodos) {
+  const base = (apodos && p.apodoSolo) || p.nombre;
+  const largo = (apodos && p.apodo) || p.etiqueta;
+  return [base, largo, [base, p.apellidos].filter(Boolean).join(" "), p.completo];
 }
 
-export function eventos(arbol, ids, { recordatorios = true, apodos = true, renombres = {} } = {}) {
+/** Nombre con el que sale alguien en el calendario.
+ *  - renombres (por nombre completo o id): se usa tal cual.
+ *  - formato "completo": apodo o nombre de pila + primer apellido.
+ *  - formato "corto": solo el apodo o el nombre; si coincide con otro, se alarga lo
+ *    justo (primer apellido, los dos apellidos…). Para eso, «nivel» viene de nombresDe(). */
+export function nombreVisible(p, { apodos = true, renombres = {}, formato = "completo", nivel = 0 } = {}) {
+  const r = renombres instanceof Map ? (renombres.get(p.completo) ?? renombres.get(p.id)) : (renombres[p.completo] ?? renombres[p.id]);
+  if (r && r.trim()) return r.trim();
+  const f = formasNombre(p, apodos);
+  return formato === "corto" ? f[nivel] : f[Math.max(1, nivel)];
+}
+
+/** Nombres de un grupo de personas, alargando solo los que coinciden entre sí. */
+export function nombresDe(arbol, ids, { apodos = true, renombres = {}, formato = "completo" } = {}) {
+  const ps = [...ids].map(id => arbol.personas.get(id)).filter(p => p && !p.mascota);
+  const nivel = new Map(ps.map(p => [p.id, formato === "corto" ? 0 : 1]));
+  for (let vuelta = 0; vuelta < 4; vuelta++) {
+    const grupos = new Map();
+    for (const p of ps) {
+      const n = normalizar(nombreVisible(p, { apodos, renombres, formato, nivel: nivel.get(p.id) }));
+      if (!grupos.has(n)) grupos.set(n, []);
+      grupos.get(n).push(p);
+    }
+    let cambio = false;
+    for (const g of grupos.values()) if (g.length > 1) for (const p of g) {
+      const r = renombres[p.completo] ?? renombres[p.id];
+      if ((r && r.trim()) || nivel.get(p.id) >= 3) continue;
+      nivel.set(p.id, nivel.get(p.id) + 1); cambio = true;
+    }
+    if (!cambio) break;
+  }
+  return new Map(ps.map(p => [p.id, nombreVisible(p, { apodos, renombres, formato, nivel: nivel.get(p.id) })]));
+}
+
+export function eventos(arbol, ids, { recordatorios = true, apodos = true, renombres = {}, formato = "completo" } = {}) {
   const ev = [], sinFecha = [];
+  // para decidir quién necesita apellido solo cuentan quienes de verdad salen en el calendario
+  const conFecha = [...ids].filter(id => { const p = arbol.personas.get(id);
+    return p && !p.mascota && (p.fallecida ? recordatorios && (p.fall?.exacta || p.nac?.exacta) : p.nac?.exacta); });
+  const nombres = nombresDe(arbol, conFecha, { apodos, renombres, formato });
   for (const id of ids) {
     const p = arbol.personas.get(id);
     if (!p || p.mascota) continue;
-    const base = { id, n: nombreVisible(p, { apodos, renombres }) };
+    const base = { id, n: nombres.get(id) || nombreVisible(p, { apodos, renombres, formato }) };
     if (!p.fallecida) {
       if (p.nac?.exacta) ev.push({ ...base, t: "c", m: p.nac.mes, d: p.nac.dia, y: p.nac.anio });
       else sinFecha.push({ ...base, motivo: p.nac ? `fecha incompleta o aproximada (${p.nac.texto})` : "sin fecha de nacimiento" });
@@ -431,7 +469,7 @@ const escICS = s => s.replace(/\\/g, "\\\\").replace(/,/g, "\\,").replace(/;/g, 
 const slug = s => normalizar(s).replace(/[^a-z0-9]+/g, "");
 const dos = n => String(n).padStart(2, "0");
 
-export function generarICS(ev, { nombre = "Familia", anio = new Date().getFullYear() + 1, zona = "Atlantic/Canary", avisos = true } = {}) {
+export function generarICS(ev, { nombre = "Familia", anio = new Date().getFullYear() + 1, zona = "Atlantic/Canary", avisos = true, simbolos = null } = {}) {
   const L = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//calendario-familiar//ES", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
     `X-WR-CALNAME:${escICS(nombre)}`, `X-WR-TIMEZONE:${zona}`];
   const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
@@ -441,7 +479,7 @@ export function generarICS(ev, { nombre = "Familia", anio = new Date().getFullYe
     let s, al;
     if (e.t === "c") { s = `🎂 Cumple de ${e.n}`; al = [["-PT15H", `Mañana es el cumple de ${e.n}`], ["PT9H", `Hoy es el cumple de ${e.n}`]]; }
     else if (e.t === "o") { s = `📅 ${e.n}`; al = [["-PT15H", `Mañana: ${e.n}`], ["PT9H", `Hoy: ${e.n}`]]; }
-    else { s = `🕯️ ${e.t === "m" ? "En memoria de" : "Nacimiento de"} ${e.n}`; al = [["PT9H", s]]; }
+    else { s = textoRecuerdo(e, simbolos, true); al = [["PT9H", s]]; }
     L.push("BEGIN:VEVENT", `UID:${e.t}-${slug(e.n)}-${dos(e.m)}${dos(e.d)}@calendario-familiar`, `DTSTAMP:${stamp}`,
       `DTSTART;VALUE=DATE:${anio}${dos(e.m)}${dos(dia)}`, "RRULE:FREQ=YEARLY", `SUMMARY:${escICS(s)}`, "TRANSP:TRANSPARENT");
     if (avisos) for (const [t, x] of al) L.push("BEGIN:VALARM", "ACTION:DISPLAY", `TRIGGER:${t}`, `DESCRIPTION:${escICS(x)}`, "END:VALARM");
@@ -449,6 +487,13 @@ export function generarICS(ev, { nombre = "Familia", anio = new Date().getFullYe
   }
   L.push("END:VCALENDAR");
   return L.join("\r\n") + "\r\n";
+}
+
+/** Texto de un recuerdo: «En memoria de X» / «Nacimiento de X», o con símbolos («† X», «* X»). */
+export function textoRecuerdo(e, simbolos, ics = false) {
+  const sim = simbolos && (e.t === "m" ? simbolos.m : simbolos.n);
+  if (sim) return `${sim} ${e.n}`;
+  return `${ics ? "🕯️ " : ""}${e.t === "m" ? "En memoria de" : "Nacimiento de"} ${e.n}`;
 }
 
 const esBisiesto = a => (a % 4 === 0 && a % 100 !== 0) || a % 400 === 0;
@@ -517,14 +562,39 @@ export function fasesLuna(anio, zona = "Atlantic/Canary") {
 // ancho y alto en px a 96 ppp (horizontal) y nombre para @page
 export const PAPELES = { A3: [1587, 1123, "A3"], A4: [1123, 794, "A4"], Carta: [1056, 816, "letter"], Tabloide: [1632, 1056, "ledger"] };
 
+/** Paletas de color del calendario. Claves:
+ *  acento (mes, domingos), texto, secundario (días de la semana, pie), cumple, recuerdo,
+ *  otro (otras fechas), fondo, finde (fondo de sábado y domingo), vacio (días de otro mes),
+ *  lineas, luna. */
+export const PALETAS = {
+  clasica: { nombre: "Clásica (teja)", acento: "#B5432F", texto: "#1E2A3A", secundario: "#5F6B78", cumple: "#B5432F", recuerdo: "#4A5868", otro: "#B5432F", fondo: "#FFFFFF", finde: "#FAF6F4", vacio: "#F4F5F7", lineas: "#AEB6BF", luna: "#4A5868" },
+  atlantico: { nombre: "Atlántico (azul)", acento: "#1D5D8C", texto: "#14212B", secundario: "#56697A", cumple: "#1D5D8C", recuerdo: "#3E4C59", otro: "#1F8A7E", fondo: "#FFFFFF", finde: "#EEF5FA", vacio: "#F1F3F5", lineas: "#A7B7C5", luna: "#3E4C59" },
+  laurisilva: { nombre: "Laurisilva (verde)", acento: "#2E6B3B", texto: "#1B261D", secundario: "#5C6B5E", cumple: "#2E6B3B", recuerdo: "#4A5548", otro: "#A8741A", fondo: "#FFFFFF", finde: "#F1F6EF", vacio: "#F2F3F0", lineas: "#ADB9AA", luna: "#4A5548" },
+  buganvilla: { nombre: "Buganvilla (malva)", acento: "#8E3B78", texto: "#24182A", secundario: "#6A5D70", cumple: "#8E3B78", recuerdo: "#4D4558", otro: "#C2571C", fondo: "#FFFFFF", finde: "#FAF2F8", vacio: "#F4F2F5", lineas: "#BBAFBF", luna: "#4D4558" },
+  arena: { nombre: "Arena (cálida)", acento: "#9A5B13", texto: "#2B2218", secundario: "#6E6356", cumple: "#9A5B13", recuerdo: "#5A5045", otro: "#3F6E8C", fondo: "#FFFDF8", finde: "#F8F1E4", vacio: "#F3EFE8", lineas: "#C7BCAA", luna: "#5A5045" },
+  bn: { nombre: "Blanco y negro", acento: "#000000", texto: "#000000", secundario: "#444444", cumple: "#000000", recuerdo: "#000000", otro: "#000000", fondo: "#FFFFFF", finde: "#F0F0F0", vacio: "#E2E2E2", lineas: "#8C8C8C", luna: "#000000" },
+};
+
+// texto blanco o negro según lo claro que sea el fondo
+function textoSobre(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || "");
+  if (!m) return "#fff";
+  const [r, g, b] = [0, 2, 4].map(i => parseInt(m[1].slice(i, i + 2), 16) / 255).map(c => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.45 ? "#111" : "#fff";
+}
+
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
 const DIAS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
 const escHTML = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 export function generarHTML(ev, {
-  anio = new Date().getFullYear() + 1, titulo = "Familia", dedicatoria = "", acento = "#B5432F",
+  anio = new Date().getFullYear() + 1, titulo = "Familia", dedicatoria = "", acento = null,
   luna = true, zona = "Atlantic/Canary", fuentes = "fonts/", papel = "A3", orientacion = "horizontal",
+  paleta = "clasica", colores = {}, simbolos = null,
 } = {}) {
+  // colores: paleta elegida + los cambios sueltos; «acento» (versiones anteriores) tiñe mes, domingos, cumples y otras fechas
+  const P = { ...PALETAS.clasica, ...(PALETAS[paleta] || {}), ...(acento ? { acento, cumple: acento, otro: acento } : {}), ...colores };
+  const INK = P.texto, GREY = P.recuerdo, MUTED = P.secundario, LUNA = P.luna;
   const pp = PAPELES[papel] || PAPELES.A3;
   const vertical = orientacion === "vertical";
   const W = vertical ? pp[1] : pp[0], H = vertical ? pp[0] : pp[1];
@@ -532,13 +602,12 @@ export function generarHTML(ev, {
   // escala con zoom, con algo más de letra en vertical para que los nombres quepan.
   const z = Math.min(W / (vertical ? 1300 : 1587), H / (vertical ? 1840 : 1123));
   const LW = Math.round(W / z), LH = Math.round(H / z);
-  const INK = "#1E2A3A", GREY = "#4A5868", MUTED = "#5F6B78";
-  const RING = `<circle cx="10" cy="10" r="8" fill="none" stroke="${GREY}" stroke-width="1.5"/>`;
+  const RING = `<circle cx="10" cy="10" r="8" fill="none" stroke="${LUNA}" stroke-width="1.5"/>`;
   const MOON = {
-    nueva: `<circle cx="10" cy="10" r="8" fill="${GREY}" stroke="${GREY}" stroke-width="1.5"/>`,
-    creciente: RING + `<path d="M10 2 A8 8 0 0 1 10 18 Z" fill="${GREY}"/>`,
+    nueva: `<circle cx="10" cy="10" r="8" fill="${LUNA}" stroke="${LUNA}" stroke-width="1.5"/>`,
+    creciente: RING + `<path d="M10 2 A8 8 0 0 1 10 18 Z" fill="${LUNA}"/>`,
     llena: RING,
-    menguante: RING + `<path d="M10 2 A8 8 0 0 0 10 18 Z" fill="${GREY}"/>`,
+    menguante: RING + `<path d="M10 2 A8 8 0 0 0 10 18 Z" fill="${LUNA}"/>`,
   };
   const svg = (k, s = 20) => `<svg width="${s}" height="${s}" viewBox="0 0 20 20">${MOON[k]}</svg>`;
   const lunas = new Map(luna ? fasesLuna(anio, zona).map(l => [`${l.m}-${l.d}`, l.f]) : []);
@@ -547,34 +616,38 @@ export function generarHTML(ev, {
     ff("Inter", 400, "inter-latin-400-normal.woff2"), ff("Inter", 500, "inter-latin-500-normal.woff2"), ff("Inter", 600, "inter-latin-600-normal.woff2"),
     ff("Brico", 500, "bricolage-grotesque-latin-500-normal.woff2"), ff("Brico", 700, "bricolage-grotesque-latin-700-normal.woff2"),
     `@page{size:${pp[2]} ${vertical ? "portrait" : "landscape"};margin:0}*{box-sizing:border-box}
-body{margin:0;font-family:Inter,sans-serif;color:${INK};-webkit-print-color-adjust:exact;print-color-adjust:exact;background:#fff}
-.page{width:${LW}px;height:${LH}px;zoom:${z};padding:52px 56px 44px;display:flex;flex-direction:column;gap:22px;break-after:page;overflow:hidden;background:#fff}
+body{margin:0;font-family:Inter,sans-serif;color:${INK};-webkit-print-color-adjust:exact;print-color-adjust:exact;background:${P.fondo}}
+.page{width:${LW}px;height:${LH}px;zoom:${z};padding:52px 56px 44px;display:flex;flex-direction:column;gap:22px;break-after:page;overflow:hidden;background:${P.fondo}}
 .page:last-child{break-after:auto}
 header{display:flex;align-items:flex-end;justify-content:space-between}
-h1{margin:0;display:inline;font-family:Brico;font-weight:700;font-size:84px;line-height:.95;color:${acento}}
+h1{margin:0;display:inline;font-family:Brico;font-weight:700;font-size:84px;line-height:.95;color:${P.acento}}
 .yr{font-family:Brico;font-weight:500;font-size:44px;margin-left:20px}
 .para{margin:0 0 6px;font-size:16px;color:${MUTED}}
 .wk{display:grid;grid-template-columns:repeat(7,1fr);font-size:14px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:${MUTED};padding-bottom:8px}
 .wk span{padding-left:10px}
-.grid{display:grid;grid-template-columns:repeat(7,1fr);flex-grow:1;border-top:2px solid ${INK};border-left:1px solid #AEB6BF}
-.c{border-right:1px solid #AEB6BF;border-bottom:1px solid #AEB6BF;padding:8px 8px 6px 10px;display:flex;flex-direction:column;gap:5px;overflow:hidden}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);flex-grow:1;border-top:2px solid ${INK};border-left:1px solid ${P.lineas}}
+.c{border-right:1px solid ${P.lineas};border-bottom:1px solid ${P.lineas};padding:8px 8px 6px 10px;display:flex;flex-direction:column;gap:5px;overflow:hidden}
 .top{display:flex;justify-content:space-between;align-items:flex-start}
 .n{font-size:20px;font-weight:600;line-height:26px}
-.nb{width:30px;height:30px;margin:-2px 0 0 -4px;border-radius:50%;background:${acento};color:#fff;font-size:18px;font-weight:600;line-height:30px;text-align:center}
+.nb{width:30px;height:30px;margin:-2px 0 0 -4px;border-radius:50%;background:${P.cumple};color:${textoSobre(P.cumple)};font-size:18px;font-weight:600;line-height:30px;text-align:center}
 .nm{width:30px;height:30px;margin:-2px 0 0 -4px;border-radius:50%;border:2px solid ${GREY};font-size:18px;font-weight:600;line-height:26px;text-align:center}
-.chip{padding:3px 8px;border-radius:5px;background:${acento};color:#fff;font-size:14px;line-height:18px;font-weight:600}
-.otro{padding:2px 7px;border-radius:5px;border:1.5px solid ${acento};color:${acento};font-size:14px;line-height:18px;font-weight:600}
-.mem{padding:2px 7px;border-radius:5px;border:1.5px solid ${GREY};font-size:14px;line-height:18px;font-weight:600}
+.chip{padding:3px 8px;border-radius:5px;background:${P.cumple};color:${textoSobre(P.cumple)};font-size:14px;line-height:18px;font-weight:600}
+.otro{padding:2px 7px;border-radius:5px;border:1.5px solid ${P.otro};color:${P.otro};font-size:14px;line-height:18px;font-weight:600}
+.sim{font-size:17px;line-height:14px;font-weight:700;margin-right:1px}
+.mem{padding:2px 7px;border-radius:5px;border:1.5px solid ${GREY};color:${GREY};font-size:14px;line-height:18px;font-weight:600}
 footer{display:flex;justify-content:space-between;align-items:center;gap:20px;font-size:13px;color:${MUTED}}
 footer .l{flex-wrap:wrap}
 footer .l{display:flex;gap:22px;align-items:center}
 footer span{display:flex;gap:6px;align-items:center}
 @media screen{body{background:#e9ebee}.page{margin:0 auto 24px;box-shadow:0 2px 12px rgba(0,0,0,.12)}}
-@media print{body{background:#fff}}`].join("\n");
+@media print{body{background:${P.fondo}}}`].join("\n");
 
-  const leyenda = `<span><span style="width:14px;height:14px;border-radius:50%;background:${acento}"></span>Cumpleaños</span>`
-    + (ev.some(e => e.t === "m" || e.t === "n") ? `<span><span style="width:14px;height:14px;border-radius:50%;border:2px solid ${GREY}"></span>En memoria</span>` : "")
-    + (ev.some(e => e.t === "o") ? `<span><span style="width:14px;height:14px;border-radius:4px;border:2px solid ${acento}"></span>Otras fechas</span>` : "")
+  const conSim = simbolos && (simbolos.m || simbolos.n);
+  const leyenda = `<span><span style="width:14px;height:14px;border-radius:50%;background:${P.cumple}"></span>Cumpleaños</span>`
+    + (!conSim && ev.some(e => e.t === "m" || e.t === "n") ? `<span><span style="width:14px;height:14px;border-radius:50%;border:2px solid ${GREY}"></span>En memoria</span>` : "")
+    + (conSim && simbolos.n && ev.some(e => e.t === "n") ? `<span><b style="color:${GREY};font-size:17px">${escHTML(simbolos.n)}</b>Nacimiento</span>` : "")
+    + (conSim && simbolos.m && ev.some(e => e.t === "m") ? `<span><b style="color:${GREY};font-size:17px">${escHTML(simbolos.m)}</b>Fallecimiento</span>` : "")
+    + (ev.some(e => e.t === "o") ? `<span><span style="width:14px;height:14px;border-radius:4px;border:2px solid ${P.otro}"></span>Otras fechas</span>` : "")
     + (luna ? [["nueva", "Nueva"], ["creciente", "Creciente"], ["llena", "Llena"], ["menguante", "Menguante"]].map(([k, l]) => `<span>${svg(k, 14)}${l}</span>`).join("") : "");
   const pie = [titulo, dedicatoria].filter(Boolean).map(escHTML).join(" · ");
 
@@ -586,17 +659,18 @@ footer span{display:flex;gap:6px;align-items:center}
     const celdas = [];
     for (let k = 0; k < filas * 7; k++) {
       const d = k - offset + 1;
-      if (d < 1 || d > dias) { celdas.push('<div class="c" style="background:#F4F5F7"></div>'); continue; }
+      if (d < 1 || d > dias) { celdas.push(`<div class="c" style="background:${P.vacio}"></div>`); continue; }
       const de = ev.filter(e => e.m === mi && (e.d === d || (mi === 2 && e.d === 29 && d === 28 && dias === 28)));
       const cumple = de.some(e => e.t === "c"), mem = !cumple && de.some(e => e.t === "m" || e.t === "n");
       const wd = k % 7;
       const num = cumple ? `<div class="nb">${d}</div>` : mem ? `<div class="nm">${d}</div>`
-        : `<div class="n" style="color:${wd === 6 ? acento : INK}">${d}</div>`;
+        : `<div class="n" style="color:${wd === 6 ? P.acento : INK}">${d}</div>`;
       const f = lunas.get(`${mi}-${d}`);
       const items = de.map(e => e.t === "c" ? `<div class="chip">${escHTML(e.n)}</div>`
         : e.t === "o" ? `<div class="otro">${escHTML(e.n)}</div>`
-        : `<div class="mem">${e.t === "m" ? "En memoria de " : "Nacimiento de "}${escHTML(e.n)}</div>`).join("");
-      celdas.push(`<div class="c" style="background:${wd >= 5 ? "#FAF6F4" : "#fff"}"><div class="top">${num}${f ? svg(f) : ""}</div>${items}</div>`);
+        : `<div class="mem">${(() => { const sim = simbolos && (e.t === "m" ? simbolos.m : simbolos.n);
+            return sim ? `<span class="sim">${escHTML(sim)}</span> ${escHTML(e.n)}` : escHTML(textoRecuerdo(e, null)); })()}</div>`).join("");
+      celdas.push(`<div class="c" style="background:${wd >= 5 ? P.finde : P.fondo}"><div class="top">${num}${f ? svg(f) : ""}</div>${items}</div>`);
     }
     return `<section class="page">
 <header><div><h1>${mes}</h1><span class="yr">${anio}</span></div><p class="para">${escHTML(titulo)}</p></header>
