@@ -114,7 +114,6 @@ footer.pie a{color:var(--mut)}
     <div class="row">
       <label class="chk"><input type="checkbox" id="todoArbol"> Todo el árbol</label>
       <label class="chk"><input type="checkbox" id="politica" checked> Familia política (parejas, suegros, cuñados…)</label>
-      <label class="chk"><input type="checkbox" id="recuerdos" checked> Recordatorios de quienes ya no están</label>
     </div>
     <p class="note">El grado se cuenta como en el código civil: padres e hijos, 1.º; hermanos, abuelos y nietos, 2.º; tíos, sobrinos y bisabuelos, 3.º; primos y tíos abuelos, 4.º… La familia política toma el grado del pariente con quien está emparentada.</p>
   </section>
@@ -132,6 +131,7 @@ footer.pie a{color:var(--mut)}
 
   <section class="card off" id="s5">
     <h2><b>5</b>Eventos del calendario</h2>
+    <div class="row" style="margin:0 0 12px"><label class="chk"><input type="checkbox" id="recuerdos" checked> Recordatorios de quienes ya no están (🕯️ en memoria y nacimientos)</label></div>
     <p class="resumen" id="resumen"></p>
     <div id="eventos"></div>
     <form class="nuevo" id="nuevo">
@@ -330,7 +330,9 @@ $("#reset").onclick = () => { st.extra.clear(); st.quitar.clear(); pintarGente()
 function todosLosEventos() {
   const auto = st.arbol ? C.eventos(st.arbol, elegidas(), { recordatorios: $("#recuerdos").checked }) : { ev: [], sinFecha: [] };
   const vistos = new Set(auto.ev.map(clave));
-  const lista = [...auto.ev, ...st.manuales.filter(e => !vistos.has(clave(e)))];
+  // sin recordatorios no entra ningún «en memoria» / «nacimiento de», tampoco los añadidos o importados
+  const recuerdos = $("#recuerdos").checked;
+  const lista = [...auto.ev, ...st.manuales.filter(e => !vistos.has(clave(e)) && (recuerdos || (e.t !== "m" && e.t !== "n")))];
   lista.sort((a, b) => a.m - b.m || a.d - b.d || a.n.localeCompare(b.n, "es"));
   return { lista, sinFecha: auto.sinFecha };
 }
