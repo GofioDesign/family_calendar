@@ -69,6 +69,12 @@ function nombreDePila(completo, givn) {
   return pal.filter((p, i) => i === 0 || p !== pal[i - 1]).join(" ") || givn;
 }
 
+function primerApellido(apellidos) {
+  const primer = [];
+  for (const p of apellidos.split(" ").filter(Boolean)) { primer.push(p); if (!PARTICULAS.has(p.toLowerCase())) break; }
+  return primer.join(" ");
+}
+
 function personaDeNodo(n) {
   const nm = sub(n, "NAME");
   const valor = nm ? nm.valor : "";
@@ -78,11 +84,22 @@ function personaDeNodo(n) {
   const b = sub(n, "BIRT"), d = sub(n, "DEAT");
   const nombre = nombreDePila(pila, givn) || "(sin nombre)";
   const apellidos = (ape || surn).trim();
-  const primer = [];
-  for (const p of apellidos.split(" ").filter(Boolean)) { primer.push(p); if (!PARTICULAS.has(p.toLowerCase())) break; }
+  const primer = primerApellido(apellidos);
+  // apodo: NICK del nombre principal o, si no hay, un segundo NAME de tipo AKA
+  let apodo = "";
+  const nick = (sub(nm, "NICK")?.valor || "").trim();
+  if (nick) apodo = [nick, primer].filter(Boolean).join(" ");
+  else {
+    const aka = subs(n, "NAME").find(x => x !== nm && /^aka$/i.test(sub(x, "TYPE")?.valor || ""));
+    if (aka) {
+      const [ap = "", aa = ""] = aka.valor.split("/");
+      const pilaAka = ap.replace(/\s+/g, " ").trim() || (sub(aka, "GIVN")?.valor || "").trim();
+      if (pilaAka) apodo = [pilaAka, primerApellido(aa.trim()) || primer].filter(Boolean).join(" ");
+    }
+  }
   return {
-    id: n.xref, nombre, apellidos,
-    etiqueta: [nombre, ...primer].join(" "),
+    id: n.xref, nombre, apellidos, apodo,
+    etiqueta: [nombre, primer].filter(Boolean).join(" "),
     completo: [nombre, apellidos].filter(Boolean).join(" "),
     sexo: sub(n, "SEX")?.valor || "U",
     nac: leerFecha(sub(b, "DATE")?.valor),
@@ -117,11 +134,20 @@ export function fusionar(textos, nombre = "Familia") {
       if (igual) {
         mapa.set(n.xref, igual.id);
         duplicados.push(p.etiqueta);
+        const otro = n;
         if (tamano(n) > tamano(igual.nodo)) {
           n.xref = igual.id;
           indis[indis.indexOf(igual.nodo)] = n;
-          igual.nodo = n; igual.p = { ...p, id: igual.id };
+          [igual.nodo, n] = [n, igual.nodo];
+          igual.p = { ...p, id: igual.id };
         }
+        // que no se pierdan apodos ni alias del registro descartado
+        const kept = igual.nodo, drop = kept === otro ? n : otro;
+        const nmK = sub(kept, "NAME"), nmD = sub(drop, "NAME");
+        if (nmK && nmD && !sub(nmK, "NICK") && sub(nmD, "NICK")) nmK.hijos.push(sub(nmD, "NICK"));
+        const akas = valor => subs(valor, "NAME").filter(x => /^aka$/i.test(sub(x, "TYPE")?.valor || ""));
+        for (const a of akas(drop)) if (!akas(kept).some(x => x.valor === a.valor)) kept.hijos.push(a);
+        igual.p = personaDeNodo({ ...kept, xref: igual.id });
       } else {
         const nuevo = `@A${k}${n.xref.replace(/@/g, "")}@`;
         mapa.set(n.xref, nuevo);
@@ -184,6 +210,10 @@ export function jsonAGedcom(obj) {
     L.push(`0 ${id.get(p.id)} INDI`, `1 NAME ${pila} /${nm.familyName || ""}/`);
     if (nm.givenName) L.push(`2 GIVN ${pila}`);
     if (nm.familyName) L.push(`2 SURN ${nm.familyName}`);
+    const nick = p.nickname || p.nickName || nm.nickname || "";
+    if (nick) L.push(`2 NICK ${nick}`);
+    for (const otro of (p.names || []).filter(x => x !== nm && x.givenName && /aka|alias|nick|known|other/i.test(x.nameType || "")))
+      L.push(`1 NAME ${otro.givenName} /${otro.familyName || ""}/`, "2 TYPE AKA");
     L.push(`1 SEX ${SEXO[p.gender] || "U"}`);
     const b = fechaJSON(p.birthDate), d = fechaJSON(p.deathDate);
     if (b) L.push("1 BIRT", `2 DATE ${b}`);
@@ -366,12 +396,19 @@ export function seleccionar(arbol, yo, { grado, desde = 0, hasta = 4, politica =
 // ───────────────────────────────────────────────────────────── eventos
 /** c = cumpleaños (vivos), m = aniversario de fallecimiento, n = nacimiento de alguien fallecido.
  *  Las fechas aproximadas o incompletas no entran. */
-export function eventos(arbol, ids, { recordatorios = true } = {}) {
+/** Nombre con el que sale alguien en el calendario: el que le hayas puesto a mano
+ *  (renombres, por nombre completo o por id), su apodo del árbol o nombre + primer apellido. */
+export function nombreVisible(p, { apodos = true, renombres = {} } = {}) {
+  const r = renombres instanceof Map ? (renombres.get(p.completo) ?? renombres.get(p.id)) : (renombres[p.completo] ?? renombres[p.id]);
+  return (r && r.trim()) || (apodos && p.apodo) || p.etiqueta;
+}
+
+export function eventos(arbol, ids, { recordatorios = true, apodos = true, renombres = {} } = {}) {
   const ev = [], sinFecha = [];
   for (const id of ids) {
     const p = arbol.personas.get(id);
     if (!p || p.mascota) continue;
-    const base = { id, n: p.etiqueta };
+    const base = { id, n: nombreVisible(p, { apodos, renombres }) };
     if (!p.fallecida) {
       if (p.nac?.exacta) ev.push({ ...base, t: "c", m: p.nac.mes, d: p.nac.dia, y: p.nac.anio });
       else sinFecha.push({ ...base, motivo: p.nac ? `fecha incompleta o aproximada (${p.nac.texto})` : "sin fecha de nacimiento" });

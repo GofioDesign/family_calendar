@@ -42,6 +42,20 @@ Las fechas **aproximadas** (`ABT`, `EST`, «hacia 1980»…) o **sin día** no e
 
 Los nombres aparecen como nombre de pila y primer apellido; las partículas van unidas («Oafa El Mahil», «María de la Cruz»).
 
+### Apodos y nombres a mano
+
+A veces conocemos a alguien por otro nombre. Hay dos maneras de que salga así en el calendario:
+
+- **En el árbol.** Puedes ponerle un apodo (`NICK`) dentro del nombre o añadirle un segundo nombre de tipo alias (`TYPE AKA`):
+  ```
+  1 NAME Juan Alberto /González Rodríguez/
+  2 NICK Juanal
+  1 NAME Mercedita /Pérez/
+  2 TYPE AKA
+  ```
+  Con «Usar apodos» activado (es lo normal), sale «Juanal González». En el JSON de Lineage cuentan los nombres secundarios de tipo alias o apodo.
+- **En la herramienta.** Pulsa ✎ junto a la persona o al evento y escribe cómo quieres que salga. Este cambio va por delante del apodo. Se recuerda en tu navegador y va incluido en el JSON que descargas.
+
 En el ICS, los cumpleaños avisan la víspera y el mismo día a las 9:00, y los recordatorios, el mismo día a las 9:00. Los eventos se repiten cada año.
 
 ## En la línea de órdenes o en GitHub Actions
@@ -67,6 +81,8 @@ La carpeta [`plantilla-repo-familia/`](plantilla-repo-familia/) es la base para 
    - `incluir` y `excluir`: personas que añadir o quitar a mano.
    - `eventos`: eventos añadidos a mano. También puedes usar `eventosArchivo`, que apunta a un JSON exportado desde la web.
    - `quitarEventos`: eventos que no quieres, con el formato `"t|mes|día|Nombre"`.
+   - `renombrar`: cómo quieres que salga alguien, por ejemplo `{ "Antonio González Carlos": "Abuelo Antonio" }`. La clave es su nombre completo en el árbol. Va dentro de cada calendario o en `comun`.
+   - `apodos`: con `false` no se usan los apodos del árbol.
 3. Cada vez que subas un árbol nuevo, la acción genera los calendarios y los publica en la release **«calendario»** del repositorio. Desde ahí se descargan el PDF y el ICS.
 
 Tipos de evento en JSON: `c` (cumpleaños), `m` (en memoria de), `n` (nacimiento de), `o` (otra fecha).

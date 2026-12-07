@@ -70,7 +70,7 @@ for (const cal of cfg.calendarios) {
     for (const n of cal.excluir || []) for (const [k, p] of arbol.personas) if (C.normalizar(p.completo) === C.normalizar(n) || C.normalizar(p.etiqueta) === C.normalizar(n)) ids.delete(k);
     if (arbol.duplicados.length) console.log(`  ${arbol.duplicados.length} personas en más de un árbol, unidas`);
   }
-  let ev = arbol ? C.eventos(arbol, ids, { recordatorios: o.recordatorios }).ev : [];
+  let ev = arbol ? C.eventos(arbol, ids, { recordatorios: o.recordatorios, apodos: o.apodos !== false, renombres: { ...(cfg.comun?.renombrar || {}), ...(cal.renombrar || {}) } }).ev : [];
   // eventos añadidos a mano: lista en el propio config o un JSON exportado desde la web
   const extra = [...(cal.eventos || []), ...(cal.eventosArchivo ? JSON.parse(fs.readFileSync(path.resolve(base, cal.eventosArchivo), "utf8")).eventos : [])];
   const vistos = new Set(ev.map(clave));
