@@ -113,7 +113,7 @@ export function fusionar(textos, nombre = "Familia") {
     const mapa = new Map();
     for (const n of raices.filter(r => r.tag === "INDI")) {
       const p = personaDeNodo(n);
-      const igual = elegidos.find(q => compatibles(p, q.p));
+      const igual = elegidos.find(q => q.k !== k && compatibles(p, q.p));
       if (igual) {
         mapa.set(n.xref, igual.id);
         duplicados.push(p.etiqueta);
@@ -126,7 +126,7 @@ export function fusionar(textos, nombre = "Familia") {
         const nuevo = `@A${k}${n.xref.replace(/@/g, "")}@`;
         mapa.set(n.xref, nuevo);
         n.xref = nuevo;
-        elegidos.push({ id: nuevo, nodo: n, p: { ...p, id: nuevo } });
+        elegidos.push({ id: nuevo, nodo: n, p: { ...p, id: nuevo }, k });
         indis.push(n);
       }
     }
